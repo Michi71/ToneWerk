@@ -385,7 +385,8 @@ TEST_CASE ("The editor opens", "[editor]")
 
 // writes a PNG of the editor to $TONEWERK_SNAPSHOT, with the instrument $TONEWERK_SNAPSHOT_INSTRUMENT (an engine preset id;
 // default the first); with $TONEWERK_SNAPSHOT_MIDI set, a few learned CCs, one control learning and the MIDI learn menu of the
-// drive knob drawn in (hidden: ./Tests "[.snapshot]")
+// drive knob drawn in; with $TONEWERK_SNAPSHOT_DETAILS the details of an effect open, with $TONEWERK_SNAPSHOT_ABOUT the about
+// box (hidden: ./Tests "[.snapshot]")
 TEST_CASE ("Editor snapshot", "[.snapshot]")
 {
     const auto path = juce::SystemStats::getEnvironmentVariable ("TONEWERK_SNAPSHOT", {});
@@ -412,6 +413,38 @@ TEST_CASE ("Editor snapshot", "[.snapshot]")
     }
     std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditorAndMakeActive());
     juce::MessageManager::getInstance()->runDispatchLoopUntil (50); // the change messages of the assignments
+    // with $TONEWERK_SNAPSHOT_DETAILS set to an effect's name (e.g. Reverb), a click on its module opens its details
+    if (const auto effect = juce::SystemStats::getEnvironmentVariable ("TONEWERK_SNAPSHOT_DETAILS", {}); effect.isNotEmpty())
+    {
+        juce::Component* module = nullptr;
+        std::function<void (juce::Component&)> findModule = [&] (juce::Component& c) {
+            if (auto* t = dynamic_cast<juce::SettableTooltipClient*> (&c); t != nullptr && t->getTooltip() == effect + ": click for all its controls")
+                module = &c;
+            for (auto* child : c.getChildren())
+                findModule (*child);
+        };
+        findModule (*editor);
+        REQUIRE (module != nullptr);
+        const auto now = juce::Time::getCurrentTime();
+        const juce::MouseEvent click (juce::Desktop::getInstance().getMainMouseSource(), { 20.0f, 20.0f }, {}, 0.0f, 0.0f, 0.0f, 0.0f,
+            0.0f, module, module, now, { 20.0f, 20.0f }, now, 1, false);
+        module->mouseUp (click);
+    }
+    // with $TONEWERK_SNAPSHOT_ABOUT set, the about box is open
+    if (juce::SystemStats::getEnvironmentVariable ("TONEWERK_SNAPSHOT_ABOUT", {}).isNotEmpty())
+    {
+        juce::Button* about = nullptr;
+        std::function<void (juce::Component&)> findAbout = [&] (juce::Component& c) {
+            if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->getTooltip() == "About ToneWerk")
+                about = b;
+            for (auto* child : c.getChildren())
+                findAbout (*child);
+        };
+        findAbout (*editor);
+        REQUIRE (about != nullptr);
+        about->triggerClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (100); // triggerClick is asynchronous
+    }
     auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
     if (midi)
     {
@@ -635,9 +668,13 @@ TEST_CASE ("The voicing reset button sets the voicing back to neutral", "[editor
         setParam (plugin, id, std::string (id) == tw::ids::stretch ? 10.0f : 50.0f);
     std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditorAndMakeActive());
     juce::TextButton* reset = nullptr;
-    for (auto* c : editor->getChildren())
-        if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == "Reset")
+    std::function<void (juce::Component&)> find = [&] (juce::Component& c) {
+        if (auto* b = dynamic_cast<juce::TextButton*> (&c); b != nullptr && b->getButtonText() == "Reset to calibrated")
             reset = b;
+        for (auto* child : c.getChildren())
+            find (*child);
+    };
+    find (*editor);
     REQUIRE (reset != nullptr);
     CHECK (reset->isEnabled());
     reset->triggerClick();
@@ -1326,4 +1363,82 @@ TEST_CASE ("A note struck just before a voicing change rings out", "[audio][voic
         CHECK (plugin.ringingOut());
         CHECK (std::sqrt (sum / 9.0) > 1e-4);
     }
+}
+
+TEST_CASE ("The editor draws its text in Inter", "[editor]")
+{
+    tw::LookAndFeel lnf;
+    const auto name = [&lnf] (juce::FontOptions options) { return lnf.getTypefaceForFont (juce::Font (options))->getName(); };
+    const auto style = [&lnf] (juce::FontOptions options) { return lnf.getTypefaceForFont (juce::Font (options))->getStyle(); };
+    CHECK (name (juce::FontOptions (12.0f)) == "Inter");
+    CHECK (style (juce::FontOptions (12.0f)) == "Regular");
+    CHECK (style (juce::FontOptions (12.0f).withStyle ("Medium")) == "Medium");
+    CHECK (style (juce::FontOptions (12.0f, juce::Font::bold)) == "SemiBold");
+}
+
+TEST_CASE ("The editor fits any window and leaves the host its keys", "[editor]")
+{
+    PluginProcessor plugin;
+    plugin.midiLearn().assign (30, tw::ids::instrument);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditorAndMakeActive());
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    std::function<void (juce::Component&, std::function<void (juce::Component&)>)> visit = [&] (juce::Component& c, auto f) {
+        f (c);
+        for (auto* child : c.getChildren())
+            visit (*child, f);
+    };
+
+    // a host that ignores the proportions: the keyboard stays inside the window
+    editor->getConstrainer()->setFixedAspectRatio (0.0);
+    editor->setResizeLimits (100, 100, 4000, 4000);
+    editor->setSize (1320, 800);
+    juce::MidiKeyboardComponent* keyboard = nullptr;
+    visit (*editor, [&] (juce::Component& c) {
+        if (auto* k = dynamic_cast<juce::MidiKeyboardComponent*> (&c))
+            keyboard = k;
+    });
+    REQUIRE (keyboard != nullptr);
+    CHECK (editor->getLocalBounds().contains (editor->getLocalArea (keyboard, keyboard->getLocalBounds())));
+
+    // the instrument's learned CC in the browser's tooltip
+    bool sawInstrumentCc = false;
+    visit (*editor, [&] (juce::Component& c) {
+        if (auto* t = dynamic_cast<juce::SettableTooltipClient*> (&c))
+            sawInstrumentCc = sawInstrumentCc || (t->getTooltip().startsWith ("Instrument") && t->getTooltip().endsWith ("(CC 30)"));
+    });
+    CHECK (sawInstrumentCc);
+
+    // no keyboard focus while no effect's details are open
+    CHECK (!editor->getWantsKeyboardFocus());
+
+    // the chain off: an effect's switch is locked, yet enabled, so a right click still reaches its MIDI learn menu
+    setParam (plugin, tw::ids::fxOn, 0.0f);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (300); // the modules' timers
+    int locked = 0;
+    visit (*editor, [&] (juce::Component& c) {
+        if (auto* b = dynamic_cast<tw::Learnable<juce::ToggleButton>*> (&c); b != nullptr && b->parameterId() == tw::ids::chorusOn)
+        {
+            CHECK (b->isEnabled());
+            locked += b->getProperties()[tw::LookAndFeel::locked] ? 1 : 0;
+        }
+    });
+    CHECK (locked == 2); // the module's switch and the details' switch
+
+    // the instrument browser: the arrow keys choose, a screen reader reads the instrument's name
+    juce::Component* browser = nullptr;
+    visit (*editor, [&] (juce::Component& c) {
+        if (c.getTitle() == "Instrument")
+            browser = &c;
+    });
+    REQUIRE (browser != nullptr);
+    CHECK (!browser->getMouseClickGrabsKeyboardFocus());
+    const int before = int (std::lround (plugin.state().getRawParameterValue (tw::ids::instrument)->load()));
+    CHECK (browser->keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+    const int after = int (std::lround (plugin.state().getRawParameterValue (tw::ids::instrument)->load()));
+    CHECK (after != before);
+    const auto handler = browser->createAccessibilityHandler(); // the editor is not on screen: made here
+    REQUIRE (handler != nullptr);
+    REQUIRE (handler->getValueInterface() != nullptr);
+    CHECK (handler->getValueInterface()->getCurrentValueAsString() == juce::String (tw::instrument (after).name));
+    plugin.editorBeingDeleted (editor.get());
 }

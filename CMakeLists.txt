@@ -65,6 +65,11 @@ endif()
 file(GLOB_RECURSE SourceFiles CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/source/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/source/*.h")
 target_sources(SharedCode INTERFACE ${SourceFiles})
 
+# the editor's background picture and its font, Inter (assets/README.md)
+juce_add_binary_data(ToneWerkAssets SOURCES assets/background.jpg assets/fonts/Inter-Regular.ttf assets/fonts/Inter-Medium.ttf
+    assets/fonts/Inter-SemiBold.ttf)
+set_target_properties(ToneWerkAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
 pamplejuce_xcode_prettify()
 
 target_compile_definitions(SharedCode
@@ -80,6 +85,7 @@ target_link_libraries(SharedCode
     INTERFACE
     soundengines
     mk8fx
+    ToneWerkAssets
     juce_audio_utils
     juce_audio_processors
     juce_dsp
