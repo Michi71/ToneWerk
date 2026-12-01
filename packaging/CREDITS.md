@@ -4,6 +4,8 @@ ToneWerk is free software under the GNU General Public License, version 3 or lat
 [JUCE](https://juce.com) (AGPLv3 or the JUCE licence; this build uses the AGPLv3) on the
 [Pamplejuce](https://github.com/sudara/pamplejuce) template (MIT). The source code is available from the author.
 
+The editor's background picture (`assets/background.jpg`) was generated with Nano Banana 2.1 in Figma.
+
 The Wurlitzer's pickup uses the capacitance tables of [openwurli](https://github.com/hal0zer0/openwurli) (GPL-3.0-or-later).
 
 The Rhodes, Wurlitzer and Pianet are physical models and contain no recordings. The hybrid voices start from banks built from

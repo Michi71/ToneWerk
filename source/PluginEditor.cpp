@@ -4,6 +4,8 @@
 
 #include "Parameters.h"
 
+#include <BinaryData.h>
+
 namespace ids = tw::ids;
 using juce::String;
 using Family = tw::engines::Family;
@@ -612,6 +614,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 {
     setLookAndFeel (&lnf_);
     auto& state = p.state();
+    background_ = juce::ImageCache::getFromMemory (BinaryData::background_jpg, BinaryData::background_jpgSize);
     canvas_.painter = [this] (juce::Graphics& g) { paintCanvas (g); };
     addAndMakeVisible (canvas_);
 
@@ -784,6 +787,8 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
 {
     using namespace tw::colours;
     g.fillAll (background);
+    if (background_.isValid())
+        g.drawImage (background_, canvas_.getLocalBounds().toFloat(), juce::RectanglePlacement::fillDestination);
 
     // preset bar
     g.setColour (header);
@@ -861,7 +866,9 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
 
     // status bar
     const auto s = kStatusBar.toFloat();
-    drawText (g, utf8 ("Double-click resets a control \xc2\xb7 Right-click for MIDI Learn \xc2\xb7 v") + VERSION, s.getRight() - 500.0f,
+    g.setColour (background);
+    g.fillRoundedRectangle (s, 8.0f);
+    drawText (g, utf8 ("Double-click resets a control \xc2\xb7 Right-click for MIDI Learn \xc2\xb7 v") + VERSION, s.getRight() - 510.0f,
         s.getY() + 5.0f, 10.0f, dim, false, 500.0f, juce::Justification::topRight);
 }
 
@@ -909,7 +916,7 @@ void PluginEditor::layoutCanvas()
     keyboard_.setKeyWidth (float (keys.getWidth()) / float (juce::jmax (1, whiteKeys)));
     keyboard_.setBlackNoteLengthProportion (0.6f);
 
-    status_.setBounds (kStatusBar.getX(), kStatusBar.getY() + 4, 760, 16);
+    status_.setBounds (kStatusBar.getX() + 10, kStatusBar.getY() + 4, 750, 16);
 }
 
 void PluginEditor::openDetails (int module)

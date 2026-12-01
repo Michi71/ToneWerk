@@ -182,6 +182,7 @@ private:
     tw::LookAndFeel lnf_;
     juce::TooltipWindow tooltips_ { this, 600 };
     tw::Canvas canvas_;
+    juce::Image background_; // the picture behind the panels (assets/background.jpg)
 
     // preset bar
     juce::TextButton prevPreset_, nextPreset_, savePreset_ { "Save" }, settings_ { "Settings" };
