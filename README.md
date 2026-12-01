@@ -1,6 +1,6 @@
 # ToneWerk
 
-[![ToneWerk: preset bar, instrument and voicing, the MK8 effect chain and reverb, the keyboard of the instrument – click for the video](docs/images/tonewerk.png)](https://youtu.be/U0xUk3iMI5s)
+[![ToneWerk: preset bar, instrument browser, the instrument's header and voicing, the MK8 effect chain, the performance row and the keyboard – click for the video](docs/images/tonewerk.png)](https://youtu.be/U0xUk3iMI5s)
 
 ▶ [Watch the video](https://youtu.be/U0xUk3iMI5s): the first fourteen factory presets one after the other, three minutes.
 
@@ -51,14 +51,18 @@ compiled into it. The engines render mono; the effect chain and the reverb make 
 
 ## Usage
 
-- **Instrument**: the presets of the three engines. Switching builds the new instrument in the background (the physical models
+- **Window**: 1320 × 920 at 100 %, resizable from 75 to 150 % in its proportions. A click on the name **TONEWERK** opens
+  the about box (version, licence, credits).
+- **Instrument**: the presets of the three engines, in the browser at the left grouped by engine; a click loads one, and with
+  the browser focused (Tab) the arrow keys step through them. Switching builds the new instrument in the background (the physical models
   design and voice their keys, ~0.1–0.5 s); the previous instrument fades out in 30 ms.
-- **Volume** (−48 … +12 dB) after the effect chain, followed by a peak limiter (attack 0.1 ms, release 120 ms, no lookahead)
+- **Master** (volume, −48 … +12 dB) after the effect chain, followed by a peak limiter (attack 0.1 ms, release 120 ms, no lookahead)
   and the soft clip as the last safeguard: full chords are turned down instead of distorted. Per-instrument trims level the
   instruments at C4 velocity 100 (`instruments()` in `source/Parameters.cpp`, measured with `./Builds/Tests "[.levels]"`).
-- **Level meter** (under the instrument's name): the output peak of each channel after the limiter and the soft clip, from
-  −48 to 0 dBFS. The mark is the limiter's threshold (−1.4 dBFS); **LIM** lights while the limiter holds a peak back:
-  then Volume, or the preset's level, is higher than the output can carry cleanly.
+- **Level meter** (in the instrument's header): the output peak of each channel after the limiter and the soft clip, in
+  segments from −48 to 0 dBFS; segments over the limiter's threshold (−1.4 dBFS) light red, and **LIM** lights while the
+  limiter holds a peak back: then Master, or the preset's level, is higher than the output can carry cleanly.
+- **Value bars** (Transpose, Tune, Humanize, Velocity, Master): drag sideways, double-click for the default.
 - **Humanize** (0–100 %, default 50 %): every strike scatters a little, so no two notes are bit for bit the same. The velocity
   is multiplied by a random factor exp(σ g); 50 % is the physical presets' hammer-speed scatter (`human.speed` 0.05) carried
   over to the velocity (σ 0.038 of ln velocity), 100 % twice that. Level and timbre move: at 100 % the level of repeated
@@ -88,9 +92,12 @@ compiled into it. The engines render mono; the effect chain and the reverb make 
   A further change while notes still ring out fades them in 30 ms (two instruments at most). A harder or heavier hammer or a thinner
   tine or reed integrates the hammer contact with 32 sub-steps instead of 2, and hammer mass (+100 %) and gauge (−30 %) stop
   short of where combined extremes ran away. The settings stay when the instrument
-  changes, and extremes carry over: **Reset** sets every control back to the instrument as calibrated.
+  changes, and extremes carry over: **Reset to calibrated** sets every control back to the instrument as calibrated.
 - **Effects**: the MK8 chain in the units of the Rhodes V8 Pro – preamp (drive, envelope, level), equalizer, Vari-Pan,
-  compressor, chorus, phaser, delay. The **FX** switch bypasses the whole chain; like the reverb switch it cross-fades over
+  compressor, chorus, phaser, delay, one module each with its main value. A click on a module opens all its controls in place
+  of the performance row (a second click or Esc closes them). An active effect is a white card with a blue edge; one switched
+  off shows *Off*, and while the chain's switch is off its effects show *Bypassed* and their switches are locked (a right
+  click still reaches MIDI learn). The chain's switch bypasses the whole chain; like the reverb switch it cross-fades over
   20 ms, so switching while playing does not click. On a mono output the chain and the reverb run in stereo and the two
   channels are summed: the Vari-Pan then acts as a tremolo, and at full depth the sum is about 12 dB quieter (measured with
   the square wave).
