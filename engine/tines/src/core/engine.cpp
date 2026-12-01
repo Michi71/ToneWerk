@@ -83,7 +83,8 @@ KeyConfig Engine::makeKeyConfig(int note) const {
     spec.tonebarGyr    = p.tonebarGyr;
     spec.elements      = int(p.femElements + 0.5f);
     const double fsInt = fs_ * os_;
-    const int maxModes = std::min(std::max(int(p.maxModes + 0.5f), 1), kMaxModes);
+    const float modeLimit = p.maxModesByKey.n ? std::min(p.maxModesByKey(key), p.maxModes) : p.maxModes;
+    const int maxModes = std::min(std::max(int(modeLimit + 0.5f), 1), kMaxModes);
     c.modes = designTine(spec, std::min(0.45 * fsInt, 20000.0), maxModes);
 
     // losses: measured fundamental decay, higher modes decay faster, tonebar a bit slower
