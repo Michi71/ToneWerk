@@ -808,12 +808,15 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     const int index = int (std::lround (processor_.state().getRawParameterValue (ids::instrument)->load()));
     const auto& instrument = tw::instrument (index);
     const auto h = kHeaderPanel.toFloat();
-    drawText (g, String (index + 1).paddedLeft ('0', 2) + " / " + familyName (instrument.family), h.getX(), h.getY(), 10.0f, accent, true);
-    drawText (g, instrument.name, h.getX(), h.getY() + 21.0f, 37.0f, text, false, 580.0f);
-    drawText (g, familyLine (instrument.family), h.getX() + 1.0f, h.getY() + 74.0f, 13.0f, dim, false, 580.0f);
+    g.setColour (panel.withAlpha (0.9f));
+    g.fillRoundedRectangle (h, 8.0f);
+    const float hx = h.getX() + 20.0f, hy = h.getY() + 8.0f; // the content inside the frame
+    drawText (g, String (index + 1).paddedLeft ('0', 2) + " / " + familyName (instrument.family), hx, hy, 10.0f, accent, true);
+    drawText (g, instrument.name, hx, hy + 16.0f, 37.0f, text, false, 560.0f);
+    drawText (g, familyLine (instrument.family), hx + 1.0f, hy + 68.0f, 13.0f, dim, false, 560.0f);
     g.setColour (badge);
-    g.fillRoundedRectangle (h.getX() + 593.0f, h.getY() + 8.0f, 147.0f, 26.0f, 6.0f);
-    drawText (g, familyKind (instrument.family), h.getX() + 593.0f, h.getY() + 13.0f, 13.0f, badgeText, false, 147.0f,
+    g.fillRoundedRectangle (h.getX() + 593.0f, hy, 147.0f, 26.0f, 6.0f);
+    drawText (g, familyKind (instrument.family), h.getX() + 593.0f, hy + 5.0f, 13.0f, badgeText, false, 147.0f,
         juce::Justification::centredTop);
 
     // panels
@@ -884,7 +887,7 @@ void PluginEditor::layoutCanvas()
     settings_.setBounds (1188, 20, 108, 40);
 
     browser_->setBounds (24, 104, 220, 610);
-    meter_->setBounds (kHeaderPanel.getX() + 790, kHeaderPanel.getY(), 238, 80);
+    meter_->setBounds (kHeaderPanel.getRight() - 258, kHeaderPanel.getY() + 8, 238, 84);
 
     // voicing: the family's controls in a row, 125 wide at most
     resetVoicing_.setBounds (kVoicingPanel.getRight() - 150, kVoicingPanel.getY() + 11, 140, 28);
