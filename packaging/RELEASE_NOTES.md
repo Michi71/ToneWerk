@@ -1,39 +1,37 @@
-A new editor: light panels on a picture of the instrument, an instrument browser, the effect chain as modules whose
-controls open with a click, and the Inter font. The sound does not change.
+The Rhodes Mark I no longer clicks on E3 to G♯3 when struck hard. The editor and the other instruments do not change.
 
-![ToneWerk](https://github.com/Michi71/ToneWerk/raw/v0.5.0/docs/images/tonewerk.png)
+![ToneWerk](https://github.com/Michi71/ToneWerk/raw/v0.5.1/docs/images/tonewerk.png)
 
 ▶ [Watch the video](https://youtu.be/U0xUk3iMI5s): the first fourteen factory presets one after the other, three minutes (recorded with 0.2.1, the old editor).
 
 ## What is new
 
-- **Instrument browser** at the left, grouped by engine (tine pianos, reed pianos, hybrid voices), in place of the
-  instrument choice. A click loads an instrument; with the browser focused (Tab) the arrow keys step through them.
-- **The instrument's header**: name, family, a line about the model, the engine's status and a segmented output meter
-  with the limiter light.
-- **Voicing** in one row, the controls in groups (hammer, tine or reed, pickup, resonance or damper; attack, decay and
-  tuning for the hybrid voices).
-- **The effect chain as modules**, one per effect with its main value. A click opens all its controls in place of the
-  performance row; a second click or Esc closes them. Active effects are white cards; *Off* (its own switch) and
-  *Bypassed* (the chain off) are told apart.
-- **Performance row**: Humanize, Velocity, Voices and Master; Transpose, Tune and these as value bars.
-- **Delete** beside **Save**; a click on the name opens an about box with the version, the licence and the credits.
-- **A window that scales** from 75 to 150 % in its proportions (100 % is 1320 × 920), with larger type and darker knobs
-  for laptop screens. The editor takes the keyboard only while an effect's controls are open, so the host keeps its keys.
+This release fixes one instrument and has no new controls.
+
+- **Rhodes Mark I, E3 to G♯3:** above velocity 100 these keys clicked on the strike, and the keys around them did not.
+  The click had three parts, each now as quiet as on the neighbouring keys:
+  - a high overtone of the tine (about 3.7 kHz on E3) that rang for 50 ms after the strike; it now dies away like on
+    the neighbouring keys;
+  - a hiss in the first milliseconds from a still higher overtone (6.7 to 8 kHz), which the Mark I no longer computes
+    on E3 to G3;
+  - a short pop on E3: the hard core of the hammer now sets in fully from F3, so E3 strikes a little softer.
+
+  The tone, the bell and the decay of these keys stay as they were; measured against the reference recordings they fit
+  as well as before.
 
 ## What changes for existing projects
 
-Projects and user presets of 0.4.x, 0.3.x and 0.2.x load and sound as before: no control, instrument or preset moves,
-and no parameter changes its range. The editor opens larger than before (1320 × 920 instead of 1100 × 680); a host that
-remembers the old size shows it scaled.
+Projects and user presets of 0.5.0 and earlier load unchanged; no control, instrument or preset moves. Projects with
+the Mark I (and the factory presets built on it) sound different only on E3 to G♯3 above velocity 100, as described
+above. The other instruments render exactly as in 0.5.0.
 
 ## Downloads
 
 | File | Contents |
 |---|---|
-| `ToneWerk-0.5.0-macOS.zip` | VST3, AU, CLAP, Standalone – universal (Apple Silicon and Intel), macOS 11+ |
-| `ToneWerk-0.5.0-Windows.zip` | VST3, CLAP, Standalone (x64) |
-| `ToneWerk-0.5.0-Linux.zip` | VST3, CLAP, Standalone (x64) |
+| `ToneWerk-0.5.1-macOS.zip` | VST3, AU, CLAP, Standalone – universal (Apple Silicon and Intel), macOS 11+ |
+| `ToneWerk-0.5.1-Windows.zip` | VST3, CLAP, Standalone (x64) |
+| `ToneWerk-0.5.1-Linux.zip` | VST3, CLAP, Standalone (x64) |
 
 Each zip contains the licence (`LICENSE.txt`) and the credits (`CREDITS.md`): the recordings the hybrid voices are built
 from, the Inter font (SIL Open Font License 1.1) and the background picture.
