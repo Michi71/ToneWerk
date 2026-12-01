@@ -227,14 +227,32 @@ String familyGroup (Family f)
 }
 
 // the instruments grouped by engine; a click loads one, a right click opens the MIDI learn menu of the instrument parameter
-class InstrumentBrowser : public juce::Component, public juce::SettableTooltipClient
+class InstrumentBrowser : public juce::Component, public juce::SettableTooltipClient, private juce::ChangeListener
 {
 public:
-    explicit InstrumentBrowser (juce::AudioProcessorValueTreeState& state) : state_ (state)
+    explicit InstrumentBrowser (juce::AudioProcessorValueTreeState& state) : state_ (state), learn_ (tw::learnui::of (state))
     {
-        setTooltip (tw::learnui::describe ("Instrument", ids::instrument, Family::Tines));
+        if (learn_ != nullptr)
+            learn_->addChangeListener (this);
+        refreshLearn();
+        setWantsKeyboardFocus (true); // reached with Tab, the arrow keys choose; a click leaves the focus to the host
+        setMouseClickGrabsKeyboardFocus (false);
+        setTitle ("Instrument");
+    }
+    // the rows at the design's spacing, closer together where more instruments would run into the footer
+    void resized() override
+    {
         const auto& all = tw::instruments();
-        float y = 54.0f;
+        int groups = 0;
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid })
+            groups += std::any_of (all.begin(), all.end(), [family] (const auto& i) { return i.family == family; }) ? 1 : 0;
+        const float top = 54.0f, bottom = float (getHeight()) - 52.0f;
+        const float natural = float (groups) * (20.0f + 16.0f) + float (all.size()) * 32.0f - 16.0f;
+        const float k = juce::jlimit (0.5f, 1.0f, (bottom - top) / natural);
+        rowHeight_ = 31.0f * k;
+        headers_.clear();
+        rows_.clear();
+        float y = top;
         for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid })
         {
             bool first = true;
@@ -245,15 +263,49 @@ public:
                 if (first)
                 {
                     headers_.push_back ({ familyGroup (family), y });
-                    y += 20.0f;
+                    y += 20.0f * k;
                     first = false;
                 }
                 rows_.push_back ({ i, y });
-                y += 32.0f;
+                y += 32.0f * k;
             }
             if (!first)
-                y += 16.0f;
+                y += 16.0f * k;
         }
+    }
+    // up and down step through the instruments in the order shown
+    bool keyPressed (const juce::KeyPress& key) override
+    {
+        const int step = key == juce::KeyPress::upKey ? -1 : key == juce::KeyPress::downKey ? 1 : 0;
+        if (step == 0)
+            return false;
+        const int now = current();
+        int k = 0;
+        for (size_t i = 0; i < rows_.size(); ++i)
+            k = rows_[i].first == now ? int (i) : k;
+        choose (juce::jlimit (0, int (rows_.size()) - 1, k + step));
+        return true;
+    }
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
+    // for a screen reader: a list whose value is the loaded instrument; set by name
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
+    {
+        struct Value : public juce::AccessibilityTextValueInterface
+        {
+            explicit Value (InstrumentBrowser& b) : browser (b) {}
+            bool isReadOnly() const override { return false; }
+            juce::String getCurrentValueAsString() const override { return tw::instrument (browser.current()).name; }
+            void setValueAsString (const juce::String& name) override
+            {
+                for (size_t k = 0; k < browser.rows_.size(); ++k)
+                    if (name.equalsIgnoreCase (tw::instrument (browser.rows_[k].first).name))
+                        browser.choose (int (k));
+            }
+            InstrumentBrowser& browser;
+        };
+        return std::make_unique<juce::AccessibilityHandler> (*this, juce::AccessibilityRole::list, juce::AccessibilityActions(),
+            juce::AccessibilityHandler::Interfaces { std::make_unique<Value> (*this) });
     }
     void paint (juce::Graphics& g) override
     {
@@ -278,7 +330,7 @@ public:
         for (size_t k = 0; k < rows_.size(); ++k)
         {
             const auto [index, y] = rows_[k];
-            const auto row = juce::Rectangle<float> (8.0f, y, r.getWidth() - 16.0f, 31.0f);
+            const auto row = juce::Rectangle<float> (8.0f, y, r.getWidth() - 16.0f, rowHeight_);
             const bool on = index == selected;
             if (on || int (k) == hover_)
             {
@@ -291,7 +343,7 @@ public:
                 g.fillRoundedRectangle (8.0f, y + 6.0f, 2.0f, 19.0f, 1.0f);
             }
             g.setColour (on ? accent : text);
-            g.setFont (juce::FontOptions (tw::readable (12.0f), on ? juce::Font::bold : juce::Font::plain));
+            g.setFont (juce::FontOptions (juce::jmin (tw::readable (12.0f), rowHeight_ * 0.5f), on ? juce::Font::bold : juce::Font::plain));
             g.drawText (all[size_t (index)].name, row.withTrimmedLeft (12.0f), juce::Justification::centredLeft, true);
         }
         g.setColour (panelEdge);
@@ -309,8 +361,13 @@ public:
             return;
         }
         const int k = rowAt (e.position.y);
-        if (k < 0)
-            return;
+        if (k >= 0)
+            choose (k);
+    }
+
+private:
+    void choose (int k) // the instrument of row k
+    {
         if (auto* p = state_.getParameter (ids::instrument))
         {
             p->beginChangeGesture();
@@ -318,14 +375,14 @@ public:
             p->endChangeGesture();
         }
         repaint();
+        if (auto* h = getAccessibilityHandler())
+            h->notifyAccessibilityEvent (juce::AccessibilityEvent::valueChanged);
     }
-
-private:
     int current() const { return int (std::lround (state_.getRawParameterValue (ids::instrument)->load())); }
     int rowAt (float y) const
     {
         for (size_t k = 0; k < rows_.size(); ++k)
-            if (y >= rows_[k].second && y < rows_[k].second + 31.0f)
+            if (y >= rows_[k].second && y < rows_[k].second + rowHeight_)
                 return int (k);
         return -1;
     }
@@ -338,7 +395,39 @@ private:
         }
     }
 
+    // the learned CC in the tooltip and as a tag beside the count, LEARN while it learns (tw::Learnable)
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { refreshLearn(); }
+    void refreshLearn()
+    {
+        cc_ = learn_ != nullptr ? learn_->ccFor (ids::instrument) : -1;
+        learning_ = learn_ != nullptr && learn_->learning() == ids::instrument;
+        setTooltip (tw::learnui::tooltip (tw::learnui::describe ("Instrument", ids::instrument, Family::Tines), cc_, learning_));
+        repaint();
+    }
+    void paintOverChildren (juce::Graphics& g) override
+    {
+        if (cc_ >= 0 || learning_)
+            tw::learnui::paintHint (g, getLocalBounds().withTrimmedRight (40).withTrimmedTop (16).withHeight (18), cc_, learning_, false);
+        if (learning_ || hasKeyboardFocus (false))
+        {
+            g.setColour (learning_ ? tw::colours::accent : tw::colours::accent.withAlpha (0.5f));
+            g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (1.0f), 8.0f, 1.5f);
+        }
+    }
+
+public:
+    ~InstrumentBrowser() override
+    {
+        if (learn_ != nullptr)
+            learn_->removeChangeListener (this);
+    }
+
+private:
     juce::AudioProcessorValueTreeState& state_;
+    tw::MidiLearn* learn_;
+    int cc_ = -1;
+    bool learning_ = false;
+    float rowHeight_ = 31.0f;
     std::vector<std::pair<String, float>> headers_;
     std::vector<std::pair<int, float>> rows_; // instrument index, top
     int hover_ = -1;
@@ -421,7 +510,7 @@ private:
         const float v = value_ != nullptr ? value_->getValue() : 0.0f;
         const bool on = active();
         if (switch_ != nullptr)
-            switch_->setEnabled (!bypassed());
+            switch_->setLocked (bypassed());
         if (std::abs (v - shownValue_) > 1e-6f || on != shownActive_)
         {
             shownValue_ = v;
@@ -636,7 +725,7 @@ void Section::setBypassed (bool bypassed)
     for (auto& item : items_)
         item.first->setAlpha (bypassed ? 0.45f : 1.0f);
     if (switch_ != nullptr)
-        switch_->setEnabled (!bypassed);
+        switch_->setLocked (bypassed);
 }
 
 float Section::weight() const
@@ -857,7 +946,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     setResizable (true, true);
     setResizeLimits (tw::Canvas::kWidth * 3 / 4, tw::Canvas::kHeight * 3 / 4, tw::Canvas::kWidth * 3 / 2, tw::Canvas::kHeight * 3 / 2);
     getConstrainer()->setFixedAspectRatio (double (tw::Canvas::kWidth) / double (tw::Canvas::kHeight));
-    setWantsKeyboardFocus (true);
     canvas_.setBounds (0, 0, tw::Canvas::kWidth, tw::Canvas::kHeight);
     setSize (tw::Canvas::kWidth, tw::Canvas::kHeight);
     refreshPresetList();
@@ -875,7 +963,10 @@ void PluginEditor::paint (juce::Graphics& g) { g.fillAll (tw::colours::backgroun
 
 void PluginEditor::resized()
 {
-    canvas_.setTransform (juce::AffineTransform::scale (float (getWidth()) / float (tw::Canvas::kWidth)));
+    // the whole design in the window, centred, also where a host does not keep the proportions
+    const float scale = juce::jmin (float (getWidth()) / float (tw::Canvas::kWidth), float (getHeight()) / float (tw::Canvas::kHeight));
+    canvas_.setTransform (juce::AffineTransform::scale (scale).translated ((float (getWidth()) - float (tw::Canvas::kWidth) * scale) * 0.5f,
+        (float (getHeight()) - float (tw::Canvas::kHeight) * scale) * 0.5f));
     layoutCanvas();
 }
 
@@ -1057,8 +1148,12 @@ void PluginEditor::openDetails (int module)
     for (auto* c : { humanize_.get(), velocityCurve_.get(), polyphony_.get(), volume_.get() })
         c->setVisible (openModule_ < 0);
     canvas_.repaint(); // the labels of the performance row
+    // keyboard focus only while the details are open (Escape closes them); otherwise the host keeps its keys
+    setWantsKeyboardFocus (openModule_ >= 0);
     if (openModule_ >= 0)
-        grabKeyboardFocus(); // Escape closes the details
+        grabKeyboardFocus();
+    else if (hasKeyboardFocus (false))
+        giveAwayKeyboardFocus();
 }
 
 void PluginEditor::showAbout()

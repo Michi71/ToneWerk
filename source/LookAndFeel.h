@@ -37,8 +37,12 @@ namespace colours
     inline const juce::Colour hot { 0xffe0523a }; // over the limiter's threshold
 } // namespace colours
 
-// the design's small type made larger for reading at a reduced window size (9 px -> 11.5 px; 14 px and up unchanged)
-inline float readable (float size) { return size >= 14.0f ? size : size <= 9.0f ? 11.5f : size + 1.5f + (12.0f - juce::jmin (12.0f, size)) * 0.25f; }
+// the design's small type made larger for reading at a reduced window size, keeping the order of the sizes: up to 9 px -> 11.5 px,
+// 9 to 14 px rising evenly to 14.5 px, above that half a pixel more
+inline float readable (float size)
+{
+    return size <= 9.0f ? 11.5f : size <= 14.0f ? 11.5f + (size - 9.0f) * 0.6f : size + 0.5f;
+}
 
 // a knob's layout in a box of w x h: the dial on top, its name, then its value (LookAndFeel::getSliderLayout, Knob)
 int knobDiameter (int width, int height);
@@ -67,7 +71,8 @@ public:
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
 
     // properties of a control that change its look
-    static constexpr const char* big = "twBig"; // a large value (the performance row)
+    static constexpr const char* big = "twBig";       // a large value (the performance row)
+    static constexpr const char* locked = "twLocked"; // a switch out of force (an effect while the chain is off)
 
 private:
     juce::Typeface::Ptr regular_, medium_, semiBold_;

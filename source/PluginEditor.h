@@ -60,6 +60,15 @@ public:
         refresh();
     }
     const juce::String& parameterId() const { return id_; }
+    // locked: drawn greyed (LookAndFeel::locked) and deaf to left clicks; a right click still opens the MIDI learn menu
+    void setLocked (bool locked)
+    {
+        if (locked == locked_)
+            return;
+        locked_ = locked;
+        this->getProperties().set (LookAndFeel::locked, locked);
+        this->repaint();
+    }
     void showMidiLearnMenu()
     {
         if (learn_ != nullptr)
@@ -70,17 +79,17 @@ public:
     {
         if (learn_ != nullptr && e.mods.isPopupMenu())
             showMidiLearnMenu();
-        else
+        else if (!locked_)
             Base::mouseDown (e);
     }
     void mouseDrag (const juce::MouseEvent& e) override
     {
-        if (learn_ == nullptr || !e.mods.isPopupMenu())
+        if ((learn_ == nullptr || !e.mods.isPopupMenu()) && !locked_)
             Base::mouseDrag (e);
     }
     void mouseUp (const juce::MouseEvent& e) override
     {
-        if (learn_ == nullptr || !e.mods.isPopupMenu())
+        if ((learn_ == nullptr || !e.mods.isPopupMenu()) && !locked_)
             Base::mouseUp (e);
     }
     void paintOverChildren (juce::Graphics& g) override
@@ -103,7 +112,7 @@ private:
     MidiLearn* learn_ = nullptr;
     juce::String id_, tooltip_;
     int cc_ = -1;
-    bool learning_ = false;
+    bool learning_ = false, locked_ = false;
 };
 
 // a rotary control: the dial, its name below it and its value at the bottom, attached to a parameter

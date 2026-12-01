@@ -120,7 +120,7 @@ void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bo
     const float h = juce::jmin (16.0f, bounds.getHeight());
     const auto pill = juce::Rectangle<float> (h * 1.75f, h).withY (bounds.getCentreY() - h * 0.5f).withX (bounds.getX() + 1.0f);
     const bool on = b.getToggleState();
-    const bool enabled = b.isEnabled(); // disabled: grey, its position kept (an effect while the chain is off)
+    const bool enabled = b.isEnabled() && !b.getProperties()[locked]; // grey, its position kept (an effect while the chain is off)
     g.setColour (on && enabled ? toggleTrack : knob.darker (highlighted && enabled ? 0.06f : 0.0f));
     g.fillRoundedRectangle (pill, h * 0.5f);
     const float d = h - 6.0f;

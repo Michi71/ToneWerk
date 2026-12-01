@@ -1375,3 +1375,70 @@ TEST_CASE ("The editor draws its text in Inter", "[editor]")
     CHECK (style (juce::FontOptions (12.0f).withStyle ("Medium")) == "Medium");
     CHECK (style (juce::FontOptions (12.0f, juce::Font::bold)) == "SemiBold");
 }
+
+TEST_CASE ("The editor fits any window and leaves the host its keys", "[editor]")
+{
+    PluginProcessor plugin;
+    plugin.midiLearn().assign (30, tw::ids::instrument);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditorAndMakeActive());
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    std::function<void (juce::Component&, std::function<void (juce::Component&)>)> visit = [&] (juce::Component& c, auto f) {
+        f (c);
+        for (auto* child : c.getChildren())
+            visit (*child, f);
+    };
+
+    // a host that ignores the proportions: the keyboard stays inside the window
+    editor->getConstrainer()->setFixedAspectRatio (0.0);
+    editor->setResizeLimits (100, 100, 4000, 4000);
+    editor->setSize (1320, 800);
+    juce::MidiKeyboardComponent* keyboard = nullptr;
+    visit (*editor, [&] (juce::Component& c) {
+        if (auto* k = dynamic_cast<juce::MidiKeyboardComponent*> (&c))
+            keyboard = k;
+    });
+    REQUIRE (keyboard != nullptr);
+    CHECK (editor->getLocalBounds().contains (editor->getLocalArea (keyboard, keyboard->getLocalBounds())));
+
+    // the instrument's learned CC in the browser's tooltip
+    bool sawInstrumentCc = false;
+    visit (*editor, [&] (juce::Component& c) {
+        if (auto* t = dynamic_cast<juce::SettableTooltipClient*> (&c))
+            sawInstrumentCc = sawInstrumentCc || (t->getTooltip().startsWith ("Instrument") && t->getTooltip().endsWith ("(CC 30)"));
+    });
+    CHECK (sawInstrumentCc);
+
+    // no keyboard focus while no effect's details are open
+    CHECK (!editor->getWantsKeyboardFocus());
+
+    // the chain off: an effect's switch is locked, yet enabled, so a right click still reaches its MIDI learn menu
+    setParam (plugin, tw::ids::fxOn, 0.0f);
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (300); // the modules' timers
+    int locked = 0;
+    visit (*editor, [&] (juce::Component& c) {
+        if (auto* b = dynamic_cast<tw::Learnable<juce::ToggleButton>*> (&c); b != nullptr && b->parameterId() == tw::ids::chorusOn)
+        {
+            CHECK (b->isEnabled());
+            locked += b->getProperties()[tw::LookAndFeel::locked] ? 1 : 0;
+        }
+    });
+    CHECK (locked == 2); // the module's switch and the details' switch
+
+    // the instrument browser: the arrow keys choose, a screen reader reads the instrument's name
+    juce::Component* browser = nullptr;
+    visit (*editor, [&] (juce::Component& c) {
+        if (c.getTitle() == "Instrument")
+            browser = &c;
+    });
+    REQUIRE (browser != nullptr);
+    CHECK (!browser->getMouseClickGrabsKeyboardFocus());
+    const int before = int (std::lround (plugin.state().getRawParameterValue (tw::ids::instrument)->load()));
+    CHECK (browser->keyPressed (juce::KeyPress (juce::KeyPress::downKey)));
+    const int after = int (std::lround (plugin.state().getRawParameterValue (tw::ids::instrument)->load()));
+    CHECK (after != before);
+    const auto handler = browser->createAccessibilityHandler(); // the editor is not on screen: made here
+    REQUIRE (handler != nullptr);
+    REQUIRE (handler->getValueInterface() != nullptr);
+    CHECK (handler->getValueInterface()->getCurrentValueAsString() == juce::String (tw::instrument (after).name));
+    plugin.editorBeingDeleted (editor.get());
+}
