@@ -385,7 +385,7 @@ TEST_CASE ("The editor opens", "[editor]")
 
 // writes a PNG of the editor to $TONEWERK_SNAPSHOT, with the instrument $TONEWERK_SNAPSHOT_INSTRUMENT (an engine preset id;
 // default the first); with $TONEWERK_SNAPSHOT_MIDI set, a few learned CCs, one control learning and the MIDI learn menu of the
-// drive knob drawn in (hidden: ./Tests "[.snapshot]")
+// drive knob drawn in; with $TONEWERK_SNAPSHOT_DETAILS the details of an effect open (hidden: ./Tests "[.snapshot]")
 TEST_CASE ("Editor snapshot", "[.snapshot]")
 {
     const auto path = juce::SystemStats::getEnvironmentVariable ("TONEWERK_SNAPSHOT", {});
@@ -412,6 +412,23 @@ TEST_CASE ("Editor snapshot", "[.snapshot]")
     }
     std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditorAndMakeActive());
     juce::MessageManager::getInstance()->runDispatchLoopUntil (50); // the change messages of the assignments
+    // with $TONEWERK_SNAPSHOT_DETAILS set to an effect's name (e.g. Reverb), a click on its module opens its details
+    if (const auto effect = juce::SystemStats::getEnvironmentVariable ("TONEWERK_SNAPSHOT_DETAILS", {}); effect.isNotEmpty())
+    {
+        juce::Component* module = nullptr;
+        std::function<void (juce::Component&)> findModule = [&] (juce::Component& c) {
+            if (auto* t = dynamic_cast<juce::SettableTooltipClient*> (&c); t != nullptr && t->getTooltip() == effect + ": click for all its controls")
+                module = &c;
+            for (auto* child : c.getChildren())
+                findModule (*child);
+        };
+        findModule (*editor);
+        REQUIRE (module != nullptr);
+        const auto now = juce::Time::getCurrentTime();
+        const juce::MouseEvent click (juce::Desktop::getInstance().getMainMouseSource(), { 20.0f, 20.0f }, {}, 0.0f, 0.0f, 0.0f, 0.0f,
+            0.0f, module, module, now, { 20.0f, 20.0f }, now, 1, false);
+        module->mouseUp (click);
+    }
     auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
     if (midi)
     {
@@ -635,9 +652,13 @@ TEST_CASE ("The voicing reset button sets the voicing back to neutral", "[editor
         setParam (plugin, id, std::string (id) == tw::ids::stretch ? 10.0f : 50.0f);
     std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditorAndMakeActive());
     juce::TextButton* reset = nullptr;
-    for (auto* c : editor->getChildren())
-        if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == "Reset")
+    std::function<void (juce::Component&)> find = [&] (juce::Component& c) {
+        if (auto* b = dynamic_cast<juce::TextButton*> (&c); b != nullptr && b->getButtonText() == "Reset to calibrated")
             reset = b;
+        for (auto* child : c.getChildren())
+            find (*child);
+    };
+    find (*editor);
     REQUIRE (reset != nullptr);
     CHECK (reset->isEnabled());
     reset->triggerClick();

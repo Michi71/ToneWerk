@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
-// PluginEditor.h - preset bar, instrument panel (choice, level, voicing), the effect sections, the keyboard of the instrument
+// PluginEditor.h - preset bar, instrument browser, voicing, the effect chain with its details, performance row, keyboard
 #pragma once
 
 #include "LookAndFeel.h"
@@ -8,6 +8,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include <functional>
 #include <map>
 #include <type_traits>
 
@@ -105,7 +106,7 @@ private:
     bool learning_ = false;
 };
 
-// a rotary control with its name above and its value below, attached to a parameter
+// a rotary control: the dial, its name below it and its value at the bottom, attached to a parameter
 class Knob : public juce::Component
 {
 public:
@@ -122,7 +123,7 @@ private:
     juce::AudioProcessorValueTreeState::SliderAttachment attachment_;
 };
 
-// a framed panel with a title and an optional switch in the title bar; the controls are laid out in one row
+// the details of an effect: its title and switch at the left, its controls in one row to the right
 class Section : public juce::Component
 {
 public:
@@ -138,6 +139,19 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> switchAttachment_;
     std::vector<std::pair<std::unique_ptr<juce::Component>, float>> items_;
 };
+
+// the editor's content at the size of the design (kWidth x kHeight); the editor scales it to the window
+class Canvas : public juce::Component
+{
+public:
+    static constexpr int kWidth = 1320, kHeight = 920;
+    std::function<void (juce::Graphics&)> painter;
+    void paint (juce::Graphics& g) override
+    {
+        if (painter)
+            painter (g);
+    }
+};
 } // namespace tw
 
 class PluginEditor : public juce::AudioProcessorEditor, private juce::Timer
@@ -148,6 +162,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool keyPressed (const juce::KeyPress&) override;
 
 private:
     void timerCallback() override;
@@ -155,43 +170,50 @@ private:
     void confirm (const juce::String& title, const juce::String& message, const juce::String& yes, std::function<void()> then);
     void savePresetDialog();
     void deletePreset();
+    void showSettingsMenu();
     void resetVoicing();
     bool voicingIsNeutral() const;
     void showInstrument(); // the voicing controls of the instrument's family and its keys
+    void openDetails (int module); // the details of an effect in place of the performance row; -1 closes them
+    void layoutCanvas();
+    void paintCanvas (juce::Graphics&);
 
     PluginProcessor& processor_;
     tw::LookAndFeel lnf_;
     juce::TooltipWindow tooltips_ { this, 600 };
+    tw::Canvas canvas_;
 
-    // header: preset bar
-    juce::TextButton prevPreset_ { "<" }, nextPreset_ { ">" }, savePreset_, deletePreset_;
+    // preset bar
+    juce::TextButton prevPreset_, nextPreset_, savePreset_ { "Save" }, settings_ { "Settings" };
     juce::ComboBox presetBox_;
     std::vector<tw::PresetManager::Entry> presetEntries_;
-    std::unique_ptr<juce::Component> transpose_, tune_; // the player's settings, left of the presets
+    std::unique_ptr<juce::Component> transpose_, tune_;
     juce::String shownPreset_;
     bool shownFactory_ = false;
 
-    // instrument panel
-    tw::Learnable<juce::ComboBox> instrumentBox_;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> instrumentAttachment_;
-    juce::Label status_;
-    std::unique_ptr<tw::Knob> volume_, humanize_, velocityCurve_;
-    std::unique_ptr<juce::Component> polyphony_, meter_;
+    // the instruments at the left, the loaded one's header and level
+    std::unique_ptr<juce::Component> browser_, meter_;
+
+    // voicing
     std::map<juce::String, std::unique_ptr<tw::Knob>> voicing_; // every voicing control; the family's are shown
     juce::StringArray shownVoicing_;
-    int shownFamily_ = -1;
+    int shownFamily_ = -1, shownInstrument_ = -1;
     std::pair<int, int> shownKeys_ { -1, -1 };
-    juce::Rectangle<int> instrumentPanel_, voicingTitle_;
-    juce::TextButton resetVoicing_ { "Reset" };
+    juce::TextButton resetVoicing_ { "Reset to calibrated" };
 
-    // effects
-    juce::Rectangle<int> fxPanel_;
+    // effect chain: a module per effect, a click opens its details
     tw::Learnable<juce::ToggleButton> fxOn_;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> fxOnAttachment_;
+    std::vector<std::unique_ptr<juce::Component>> fxModules_;
     std::vector<std::unique_ptr<tw::Section>> fxSections_;
+    int openModule_ = -1;
     static constexpr size_t kReverbSection = 7; // the last section: not dimmed by the FX switch
 
+    // performance row
+    std::unique_ptr<juce::Component> humanize_, velocityCurve_, polyphony_, volume_;
+
     juce::MidiKeyboardComponent keyboard_;
+    juce::Label status_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };
