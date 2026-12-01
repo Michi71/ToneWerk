@@ -385,7 +385,8 @@ TEST_CASE ("The editor opens", "[editor]")
 
 // writes a PNG of the editor to $TONEWERK_SNAPSHOT, with the instrument $TONEWERK_SNAPSHOT_INSTRUMENT (an engine preset id;
 // default the first); with $TONEWERK_SNAPSHOT_MIDI set, a few learned CCs, one control learning and the MIDI learn menu of the
-// drive knob drawn in; with $TONEWERK_SNAPSHOT_DETAILS the details of an effect open (hidden: ./Tests "[.snapshot]")
+// drive knob drawn in; with $TONEWERK_SNAPSHOT_DETAILS the details of an effect open, with $TONEWERK_SNAPSHOT_ABOUT the about
+// box (hidden: ./Tests "[.snapshot]")
 TEST_CASE ("Editor snapshot", "[.snapshot]")
 {
     const auto path = juce::SystemStats::getEnvironmentVariable ("TONEWERK_SNAPSHOT", {});
@@ -428,6 +429,21 @@ TEST_CASE ("Editor snapshot", "[.snapshot]")
         const juce::MouseEvent click (juce::Desktop::getInstance().getMainMouseSource(), { 20.0f, 20.0f }, {}, 0.0f, 0.0f, 0.0f, 0.0f,
             0.0f, module, module, now, { 20.0f, 20.0f }, now, 1, false);
         module->mouseUp (click);
+    }
+    // with $TONEWERK_SNAPSHOT_ABOUT set, the about box is open
+    if (juce::SystemStats::getEnvironmentVariable ("TONEWERK_SNAPSHOT_ABOUT", {}).isNotEmpty())
+    {
+        juce::Button* about = nullptr;
+        std::function<void (juce::Component&)> findAbout = [&] (juce::Component& c) {
+            if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->getTooltip() == "About ToneWerk")
+                about = b;
+            for (auto* child : c.getChildren())
+                findAbout (*child);
+        };
+        findAbout (*editor);
+        REQUIRE (about != nullptr);
+        about->triggerClick();
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (100); // triggerClick is asynchronous
     }
     auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, 1.0f);
     if (midi)

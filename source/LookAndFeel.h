@@ -12,19 +12,20 @@ namespace colours
     inline const juce::Colour background { 0xfff1f0eb }; // the window
     inline const juce::Colour header { 0xfffaf9f6 };     // the preset bar
     inline const juce::Colour panel { 0xffffffff };
-    inline const juce::Colour panelEdge { 0xffccd3df }; // rules, the range of a knob
+    inline const juce::Colour panelEdge { 0xffccd3df }; // rules
+    inline const juce::Colour track { 0xffa9b4c6 };     // the range of a knob
     inline const juce::Colour text { 0xff182941 };
-    inline const juce::Colour dim { 0xff59677a };
-    inline const juce::Colour off { 0xff7d8a9d }; // a switch that is off
+    inline const juce::Colour dim { 0xff47546a };
+    inline const juce::Colour off { 0xff6c7a8f }; // a switch that is off
     inline const juce::Colour accent { 0xff2453cd };
     inline const juce::Colour accentDim { 0xffdce5fc }; // the selection behind text
     inline const juce::Colour knob { 0xffe4e8f0 };      // buttons
     inline const juce::Colour field { 0xffe9edf4 };     // the preset field
     inline const juce::Colour browser { 0xffe7e9e8 };
-    inline const juce::Colour module { 0xfff0f2f7 };   // an effect of the chain
+    inline const juce::Colour module { 0xffe8ecf3 };   // an effect of the chain
     inline const juce::Colour moduleOn { 0xffe4ebfc }; // the effect whose details are open
-    inline const juce::Colour rim { 0xffb8c4d8 };
-    inline const juce::Colour face { 0xfff2f5fa };
+    inline const juce::Colour rim { 0xff8798b3 };
+    inline const juce::Colour face { 0xffeef2f8 };
     inline const juce::Colour pointer { 0xff183c91 };
     inline const juce::Colour badge { 0xffe0e8f9 };
     inline const juce::Colour badgeText { 0xff24498e };
@@ -36,9 +37,12 @@ namespace colours
     inline const juce::Colour hot { 0xffe0523a }; // over the limiter's threshold
 } // namespace colours
 
+// the design's small type made larger for reading at a reduced window size (9 px -> 11.5 px; 14 px and up unchanged)
+inline float readable (float size) { return size >= 14.0f ? size : size <= 9.0f ? 11.5f : size + 1.5f + (12.0f - juce::jmin (12.0f, size)) * 0.25f; }
+
 // a knob's layout in a box of w x h: the dial on top, its name, then its value (LookAndFeel::getSliderLayout, Knob)
 int knobDiameter (int width, int height);
-inline constexpr int kKnobNameHeight = 18, kKnobValueHeight = 16, kKnobGap = 4;
+inline constexpr int kKnobNameHeight = 19, kKnobValueHeight = 18, kKnobGap = 3;
 
 class LookAndFeel : public juce::LookAndFeel_V4
 {
@@ -58,6 +62,7 @@ public:
     juce::Font getPopupMenuFont() override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
     juce::Label* createSliderTextBox (juce::Slider&) override;
+    void drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics&, const juce::Path&, juce::Image&) override;
     // Inter for the default sans-serif font: bold is drawn SemiBold, the style "Medium" Medium, the rest Regular
     juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
 

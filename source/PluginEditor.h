@@ -130,6 +130,7 @@ public:
     Section (const juce::String& title, juce::AudioProcessorValueTreeState& state, const char* switchId = nullptr);
     void add (std::unique_ptr<juce::Component> c, float weight = 1.0f);
     float weight() const;
+    void setBypassed (bool bypassed); // the chain is off: its controls dimmed, its switch greyed and locked, not the panel
     void paint (juce::Graphics&) override;
     void resized() override;
 
@@ -170,10 +171,10 @@ private:
     void confirm (const juce::String& title, const juce::String& message, const juce::String& yes, std::function<void()> then);
     void savePresetDialog();
     void deletePreset();
-    void showSettingsMenu();
     void resetVoicing();
     bool voicingIsNeutral() const;
     void showInstrument(); // the voicing controls of the instrument's family and its keys
+    void showAbout();      // a click on the name: version, licence, credits
     void openDetails (int module); // the details of an effect in place of the performance row; -1 closes them
     void layoutCanvas();
     void paintCanvas (juce::Graphics&);
@@ -185,7 +186,9 @@ private:
     juce::Image background_; // the picture behind the panels (assets/background.jpg)
 
     // preset bar
-    juce::TextButton prevPreset_, nextPreset_, savePreset_ { "Save" }, settings_ { "Settings" };
+    juce::TextButton about_; // over the name in the preset bar
+    juce::Component::SafePointer<juce::CallOutBox> aboutBox_;
+    juce::TextButton prevPreset_, nextPreset_, savePreset_ { "Save" }, deletePreset_ { "Delete" };
     juce::ComboBox presetBox_;
     std::vector<tw::PresetManager::Entry> presetEntries_;
     std::unique_ptr<juce::Component> transpose_, tune_;
@@ -214,7 +217,7 @@ private:
     std::unique_ptr<juce::Component> humanize_, velocityCurve_, polyphony_, volume_;
 
     juce::MidiKeyboardComponent keyboard_;
-    juce::Label status_;
+    juce::String shownStatus_; // the instrument's status line, in its header
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

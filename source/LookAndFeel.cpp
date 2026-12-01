@@ -62,15 +62,15 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
     const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
     const float unit = radius / 32.0f;
     const auto centre = bounds.getCentre();
-    const float track = juce::jmax (1.5f, 1.92f * unit);
-    const float arcRadius = radius - track * 0.5f;
+    const float thickness = juce::jmax (2.0f, 3.0f * unit);
+    const float arcRadius = radius - thickness * 0.5f;
     const float angle = start + pos * (end - start);
     const bool enabled = slider.isEnabled();
 
     juce::Path back;
     back.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f, start, end, true);
-    g.setColour (panelEdge);
-    g.strokePath (back, juce::PathStrokeType (track));
+    g.setColour (colours::track);
+    g.strokePath (back, juce::PathStrokeType (thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
     // bipolar ranges (EQ, voicing) start their arc at zero
     const auto& range = slider.getNormalisableRange();
@@ -81,13 +81,17 @@ void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, 
         juce::Path value;
         value.addCentredArc (centre.x, centre.y, arcRadius, arcRadius, 0.0f, juce::jmin (from, angle), juce::jmax (from, angle), true);
         g.setColour (enabled ? accent : off);
-        g.strokePath (value, juce::PathStrokeType (track));
+        g.strokePath (value, juce::PathStrokeType (thickness, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
 
+    g.setColour (juce::Colours::black.withAlpha (0.12f)); // a soft shadow below the knob
+    g.fillEllipse (juce::Rectangle<float> (52.0f * unit, 52.0f * unit).withCentre (centre.translated (0.0f, 1.5f * unit)));
     g.setColour (rim);
     g.fillEllipse (juce::Rectangle<float> (52.0f * unit, 52.0f * unit).withCentre (centre));
-    g.setColour (face);
-    g.fillEllipse (juce::Rectangle<float> (48.0f * unit, 48.0f * unit).withCentre (centre));
+    const auto faceBounds = juce::Rectangle<float> (46.0f * unit, 46.0f * unit).withCentre (centre);
+    g.setGradientFill (juce::ColourGradient (juce::Colours::white, centre.x, faceBounds.getY(), face.darker (0.06f), centre.x,
+        faceBounds.getBottom(), false));
+    g.fillEllipse (faceBounds);
 
     juce::Path needle;
     needle.addRoundedRectangle (-1.5f * unit, -25.0f * unit, 3.0f * unit, 12.0f * unit, unit);
@@ -116,10 +120,11 @@ void LookAndFeel::drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bo
     const float h = juce::jmin (16.0f, bounds.getHeight());
     const auto pill = juce::Rectangle<float> (h * 1.75f, h).withY (bounds.getCentreY() - h * 0.5f).withX (bounds.getX() + 1.0f);
     const bool on = b.getToggleState();
-    g.setColour (on ? toggleTrack : knob.darker (highlighted ? 0.06f : 0.0f));
+    const bool enabled = b.isEnabled(); // disabled: grey, its position kept (an effect while the chain is off)
+    g.setColour (on && enabled ? toggleTrack : knob.darker (highlighted && enabled ? 0.06f : 0.0f));
     g.fillRoundedRectangle (pill, h * 0.5f);
     const float d = h - 6.0f;
-    g.setColour (on ? accent : off);
+    g.setColour (on && enabled ? accent : off.withAlpha (enabled ? 1.0f : 0.6f));
     g.fillEllipse (on ? pill.getRight() - d - 3.0f : pill.getX() + 3.0f, pill.getY() + 3.0f, d, d);
     if (b.getButtonText().isNotEmpty())
     {
@@ -177,11 +182,21 @@ juce::Font LookAndFeel::getComboBoxFont (juce::ComboBox& box)
     return juce::FontOptions (juce::jmin (14.0f, float (box.getHeight()) * 0.6f));
 }
 
-juce::Font LookAndFeel::getPopupMenuFont() { return juce::FontOptions (14.0f); }
+juce::Font LookAndFeel::getPopupMenuFont() { return juce::FontOptions (15.0f); }
 
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
 {
-    return juce::FontOptions (juce::jmin (13.0f, float (buttonHeight) * 0.55f));
+    return juce::FontOptions (juce::jmin (14.0f, float (buttonHeight) * 0.55f)).withStyle ("Medium");
+}
+
+// the about box: a white panel with a soft shadow and a thin edge
+void LookAndFeel::drawCallOutBoxBackground (juce::CallOutBox&, juce::Graphics& g, const juce::Path& path, juce::Image&)
+{
+    juce::DropShadow (juce::Colours::black.withAlpha (0.25f), 14, { 0, 3 }).drawForPath (g, path);
+    g.setColour (colours::panel);
+    g.fillPath (path);
+    g.setColour (colours::panelEdge);
+    g.strokePath (path, juce::PathStrokeType (1.0f));
 }
 
 juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& font)
@@ -200,7 +215,7 @@ juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& font)
 juce::Label* LookAndFeel::createSliderTextBox (juce::Slider& slider)
 {
     auto* l = LookAndFeel_V4::createSliderTextBox (slider);
-    l->setFont (juce::FontOptions (12.0f));
+    l->setFont (juce::FontOptions (readable (12.0f)).withStyle ("Medium"));
     l->setColour (juce::Label::textColourId, colours::accent);
     l->setColour (juce::Label::outlineColourId, juce::Colours::transparentBlack);
     l->setColour (juce::Label::backgroundColourId, juce::Colours::transparentBlack);

@@ -19,7 +19,7 @@ void drawText (juce::Graphics& g, const String& text, float x, float y, float si
     float width = 400.0f, juce::Justification j = juce::Justification::topLeft)
 {
     g.setColour (colour);
-    g.setFont (juce::FontOptions (size, bold ? juce::Font::bold : juce::Font::plain));
+    g.setFont (juce::FontOptions (tw::readable (size), bold ? juce::Font::bold : juce::Font::plain));
     g.drawText (text, juce::Rectangle<float> (x, y, width, size * 1.4f), j, false);
 }
 
@@ -28,7 +28,7 @@ void drawMedium (juce::Graphics& g, const String& text, float x, float y, float 
     juce::Justification j = juce::Justification::topLeft)
 {
     g.setColour (colour);
-    g.setFont (juce::FontOptions (size).withStyle ("Medium"));
+    g.setFont (juce::FontOptions (tw::readable (size)).withStyle ("Medium"));
     g.drawText (text, juce::Rectangle<float> (x, y, width, size * 1.4f), j, false);
 }
 
@@ -41,14 +41,13 @@ public:
     {
         label_.setText (name, juce::dontSendNotification);
         label_.setJustificationType (juce::Justification::centred);
-        label_.setFont (juce::FontOptions (12.0f));
+        label_.setFont (juce::FontOptions (tw::readable (12.0f)).withStyle ("Medium"));
         if (!big_)
             addAndMakeVisible (label_);
         if (auto* p = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (id)))
             box_.addItemList (p->choices, 1);
         box_.getProperties().set (tw::LookAndFeel::big, big_);
-        if (!big_)
-            box_.setColour (juce::ComboBox::backgroundColourId, tw::colours::field);
+        box_.setColour (juce::ComboBox::backgroundColourId, tw::colours::field);
         box_.attachMidiLearn (tw::learnui::of (state), id, tw::learnui::describe (name, id, Family::Tines));
         addAndMakeVisible (box_);
         attachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (state, id, box_);
@@ -58,7 +57,7 @@ public:
         auto r = getLocalBounds();
         if (big_)
         {
-            box_.setBounds (r.withWidth (juce::jmin (r.getWidth(), 130)));
+            box_.setBounds (r.withWidth (juce::jmin (r.getWidth(), 160)));
             return;
         }
         label_.setBounds (r.removeFromTop (18));
@@ -72,12 +71,13 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attachment_;
 };
 
-// a number parameter as its value only, in text: drag it sideways, double-click resets it (the header, the performance row)
+// a number parameter as a bar with its value inside, as in 0.4.0: filled up to the value (from zero for a range across zero),
+// dragged sideways, reset by a double-click (the header, the performance row)
 class NumberBar : public juce::Component
 {
 public:
     NumberBar (juce::AudioProcessorValueTreeState& state, const char* id, const String& tooltip, bool big = false)
-        : parameter_ (state.getParameter (id)), size_ (big ? 19.0f : 14.0f)
+        : parameter_ (state.getParameter (id)), size_ (big ? 16.0f : 14.0f)
     {
         bar_.setSliderStyle (juce::Slider::LinearBar);
         bar_.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
@@ -91,14 +91,37 @@ public:
             bar_.setDoubleClickReturnValue (true, double (parameter_->convertFrom0to1 (parameter_->getDefaultValue())));
     }
     void resized() override { bar_.setBounds (getLocalBounds()); }
+    void paint (juce::Graphics& g) override
+    {
+        using namespace tw::colours;
+        const auto r = getLocalBounds().toFloat().reduced (0.5f);
+        g.setColour (field);
+        g.fillRoundedRectangle (r, 5.0f);
+        if (parameter_ != nullptr)
+        {
+            const auto& range = parameter_->getNormalisableRange();
+            const float zero = range.start < 0.0f && range.end > 0.0f ? range.convertTo0to1 (0.0f) : 0.0f;
+            const float value = parameter_->getValue();
+            const float x0 = r.getX() + r.getWidth() * juce::jmin (zero, value), x1 = r.getX() + r.getWidth() * juce::jmax (zero, value);
+            g.saveState();
+            g.reduceClipRegion (getLocalBounds());
+            juce::Path clip;
+            clip.addRoundedRectangle (r, 5.0f);
+            g.reduceClipRegion (clip);
+            g.setColour (accent.withAlpha (0.28f));
+            g.fillRect (juce::Rectangle<float> (x0, r.getY(), juce::jmax (1.0f, x1 - x0), r.getHeight()));
+            g.restoreState();
+        }
+        g.setColour (panelEdge);
+        g.drawRoundedRectangle (r, 5.0f, 1.0f);
+    }
     void paintOverChildren (juce::Graphics& g) override
     {
         if (parameter_ == nullptr)
             return;
         g.setColour (tw::colours::text);
         g.setFont (juce::FontOptions (size_).withStyle ("Medium"));
-        g.drawText (parameter_->getCurrentValueAsText().replace ("-", minus), getLocalBounds().withTrimmedLeft (4),
-            juce::Justification::centredLeft, true);
+        g.drawText (parameter_->getCurrentValueAsText().replace ("-", minus), getLocalBounds(), juce::Justification::centred, true);
     }
 
 private:
@@ -179,7 +202,7 @@ public:
     {
         label_.setText (name, juce::dontSendNotification);
         label_.setJustificationType (juce::Justification::centred);
-        label_.setFont (juce::FontOptions (12.0f));
+        label_.setFont (juce::FontOptions (tw::readable (12.0f)).withStyle ("Medium"));
         addAndMakeVisible (label_);
         button_.attachMidiLearn (tw::learnui::of (state), id, tw::learnui::describe (name, id, Family::Tines));
         addAndMakeVisible (button_);
@@ -241,8 +264,15 @@ public:
         drawText (g, "INSTRUMENTS", 16.0f, 18.0f, 11.0f, dim, true);
         drawText (g, String (tw::instruments().size()), r.getWidth() - 116.0f, 18.0f, 11.0f, dim, false, 100.0f,
             juce::Justification::topRight);
-        for (const auto& [name, y] : headers_)
-            drawText (g, name, 16.0f, y, 9.0f, dim, true);
+        for (const auto& [name, y] : headers_) // the engine's heading: accent, bold, a rule to the right
+        {
+            g.setColour (accent);
+            g.setFont (juce::FontOptions (tw::readable (9.0f), juce::Font::bold));
+            const float w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), name);
+            g.drawText (name, juce::Rectangle<float> (16.0f, y, w + 2.0f, 16.0f), juce::Justification::centredLeft, false);
+            g.setColour (accent.withAlpha (0.3f));
+            g.fillRect (24.0f + w, y + 8.0f, r.getWidth() - 40.0f - w, 1.0f);
+        }
         const int selected = current();
         const auto& all = tw::instruments();
         for (size_t k = 0; k < rows_.size(); ++k)
@@ -261,7 +291,7 @@ public:
                 g.fillRoundedRectangle (8.0f, y + 6.0f, 2.0f, 19.0f, 1.0f);
             }
             g.setColour (on ? accent : text);
-            g.setFont (juce::FontOptions (12.0f, on ? juce::Font::bold : juce::Font::plain));
+            g.setFont (juce::FontOptions (tw::readable (12.0f), on ? juce::Font::bold : juce::Font::plain));
             g.drawText (all[size_t (index)].name, row.withTrimmedLeft (12.0f), juce::Justification::centredLeft, true);
         }
         g.setColour (panelEdge);
@@ -314,35 +344,25 @@ private:
     int hover_ = -1;
 };
 
-// the on/off switch of an effect as a small dot in its module
-class DotButton : public tw::Learnable<juce::ToggleButton>
-{
-public:
-    void paintButton (juce::Graphics& g, bool highlighted, bool) override
-    {
-        const auto c = getLocalBounds().toFloat().getCentre();
-        const float d = highlighted ? 7.0f : 5.0f;
-        g.setColour (getToggleState() ? tw::colours::accent : tw::colours::off);
-        g.fillEllipse (juce::Rectangle<float> (d, d).withCentre (c));
-    }
-};
-
-// an effect of the chain: its name, its switch, its main value with a bar; a click opens its details
+// an effect of the chain: its name, its switch (a small pill), its main value with a bar; a click opens its details. An active
+// effect is a white card with an accent edge; one switched off is grey with "Off"; while the chain is off its effects (all but the
+// reverb) are grey with "Bypassed", their switches greyed and locked in their position
 class FxModule : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
 {
 public:
     FxModule (juce::AudioProcessorValueTreeState& state, const String& title, const char* valueId, const String& valueName,
-        const String& fixedText, const char* switchId, std::function<void()> onClick)
+        const String& fixedText, const char* switchId, bool underChain, std::function<void()> onClick)
         : title_ (title), valueName_ (valueName), fixedText_ (fixedText), onClick_ (std::move (onClick))
     {
         value_ = valueId != nullptr ? state.getParameter (valueId) : nullptr;
+        chain_ = underChain ? state.getRawParameterValue (ids::fxOn) : nullptr;
         if (switchId != nullptr)
         {
-            dot_ = std::make_unique<DotButton>();
-            dot_->attachMidiLearn (tw::learnui::of (state), switchId, tw::learnui::describe (title + " on/off", switchId, Family::Tines));
-            addAndMakeVisible (*dot_);
-            dotAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, switchId, *dot_);
-            dot_->onStateChange = [this] { repaint(); };
+            switch_ = std::make_unique<tw::Learnable<juce::ToggleButton>>();
+            switch_->attachMidiLearn (tw::learnui::of (state), switchId, tw::learnui::describe (title + " on/off", switchId, Family::Tines));
+            addAndMakeVisible (*switch_);
+            switchAttachment_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, switchId, *switch_);
+            switch_->onStateChange = [this] { repaint(); };
         }
         setTooltip (title + ": click for all its controls");
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
@@ -353,39 +373,41 @@ public:
         open_ = open;
         repaint();
     }
+    bool bypassed() const { return chain_ != nullptr && chain_->load() < 0.5f; }
+    bool active() const { return (switch_ == nullptr || switch_->getToggleState()) && !bypassed(); }
     void paint (juce::Graphics& g) override
     {
         using namespace tw::colours;
         const auto r = getLocalBounds().toFloat();
-        const bool active = dot_ == nullptr || dot_->getToggleState();
-        g.setColour (open_ ? moduleOn : module);
+        const bool on = active();
+        g.setColour (open_ ? moduleOn : on ? panel : module);
         g.fillRoundedRectangle (r, 6.0f);
-        if (open_)
-        {
-            g.setColour (accent.withAlpha (0.5f));
-            g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
-        }
-        drawMedium (g, title_, 10.0f, 10.0f, 11.0f, active ? text : dim);
-        if (dot_ == nullptr)
+        if (on)
         {
             g.setColour (accent);
-            g.fillEllipse (99.0f, 14.0f, 5.0f, 5.0f);
+            g.fillRoundedRectangle (r.withWidth (4.0f), 2.0f);
         }
-        drawText (g, valueName_, 10.0f, 35.0f, 9.0f, dim);
+        g.setColour (open_ ? accent : on ? accent.withAlpha (0.35f) : panelEdge);
+        g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+        drawMedium (g, title_, 12.0f, 10.0f, 11.0f, on ? text : off);
+        if (switch_ == nullptr)
+            drawText (g, on ? "ON" : "BYPASS", r.getRight() - 60.0f, 11.0f, 9.0f, on ? accent : off, true, 50.0f,
+                juce::Justification::topRight);
+        drawText (g, valueName_, 12.0f, 38.0f, 9.0f, on ? dim : off);
         const String shown = value_ != nullptr ? value_->getCurrentValueAsText() : fixedText_;
-        drawMedium (g, shown, 10.0f, 50.0f, 14.0f, active ? accent : dim, 54.0f);
+        drawMedium (g, on ? shown : bypassed() ? String ("Bypassed") : String ("Off"), 12.0f, 56.0f, 14.0f, on ? accent : off, 96.0f);
         if (value_ != nullptr)
         {
             g.setColour (panelEdge);
-            g.fillRoundedRectangle (65.0f, 58.0f, 42.0f, 2.0f, 1.0f);
-            g.setColour (active ? accent : dim);
-            g.fillRoundedRectangle (65.0f, 58.0f, juce::jmax (3.0f, 42.0f * value_->getValue()), 2.0f, 1.0f);
+            g.fillRoundedRectangle (12.0f, 80.0f, 96.0f, 3.0f, 1.5f);
+            g.setColour (on ? accent : off.withAlpha (0.5f));
+            g.fillRoundedRectangle (12.0f, 80.0f, juce::jmax (3.0f, 96.0f * value_->getValue()), 3.0f, 1.5f);
         }
     }
     void resized() override
     {
-        if (dot_ != nullptr)
-            dot_->setBounds (94, 9, 15, 15);
+        if (switch_ != nullptr)
+            switch_->setBounds (getWidth() - 38, 7, 30, 18);
     }
     void mouseUp (const juce::MouseEvent& e) override
     {
@@ -397,9 +419,13 @@ private:
     void timerCallback() override
     {
         const float v = value_ != nullptr ? value_->getValue() : 0.0f;
-        if (std::abs (v - shownValue_) > 1e-6f)
+        const bool on = active();
+        if (switch_ != nullptr)
+            switch_->setEnabled (!bypassed());
+        if (std::abs (v - shownValue_) > 1e-6f || on != shownActive_)
         {
             shownValue_ = v;
+            shownActive_ = on;
             repaint();
         }
     }
@@ -407,10 +433,68 @@ private:
     String title_, valueName_, fixedText_;
     std::function<void()> onClick_;
     juce::RangedAudioParameter* value_ = nullptr;
-    std::unique_ptr<DotButton> dot_;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> dotAttachment_;
+    std::atomic<float>* chain_ = nullptr; // the chain's switch; none for the reverb
+    std::unique_ptr<tw::Learnable<juce::ToggleButton>> switch_;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> switchAttachment_;
     float shownValue_ = -1.0f;
-    bool open_ = false;
+    bool shownActive_ = false, open_ = false;
+};
+// the about box: name, version, licence and credits (packaging/CREDITS.md in short), the links as buttons
+class AboutPanel : public juce::Component
+{
+public:
+    AboutPanel()
+    {
+        auto link = [this] (const char* text, const char* url) {
+            auto& b = links_.emplace_back (std::make_unique<juce::HyperlinkButton> (text, juce::URL (url)));
+            b->setFont (juce::FontOptions (tw::readable (10.0f)), false, juce::Justification::centredLeft);
+            b->setColour (juce::HyperlinkButton::textColourId, tw::colours::accent);
+            addAndMakeVisible (*b);
+        };
+        link ("Inter", "https://github.com/rsms/inter");
+        link ("openwurli", "https://github.com/hal0zer0/openwurli");
+        link ("JUCE", "https://juce.com");
+        setSize (420, 378);
+    }
+    void paint (juce::Graphics& g) override
+    {
+        using namespace tw::colours;
+        drawText (g, "TONEWERK", 24.0f, 20.0f, 24.0f, text, true);
+        drawText (g, utf8 ("Physical keys  \xc2\xb7  v") + VERSION, 25.0f, 56.0f, 11.0f, dim);
+        paragraph (g, "Rhodes, reed pianos and hybrid voices from three sound engines, with an MK8 effect chain.", 84.0f, 34.0f);
+        heading (g, "LICENCE", 128.0f);
+        paragraph (g, utf8 ("GPL-3.0-or-later. Built with JUCE (AGPLv3). \xc2\xa9 2026 Michi71."), 146.0f, 20.0f);
+        heading (g, "CREDITS", 180.0f);
+        paragraph (g, "Font: Inter by Rasmus Andersson (SIL Open Font License 1.1).", 198.0f, 20.0f);
+        paragraph (g, "Background picture: generated with Nano Banana 2.1 in Figma.", 220.0f, 20.0f);
+        paragraph (g, "Wurlitzer pickup: the capacitance tables of openwurli (GPL-3.0-or-later).", 242.0f, 20.0f);
+        paragraph (g, utf8 ("Hybrid voices, from free recordings: Lith\xe2\x80\x99s Realistic Clavinet by Lithalean/Mike77154 (CC BY 3.0), "
+                             "Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), Splendid Grand Piano (public domain), "
+                             "Upright Piano KW by FreePats (CC0)."),
+            264.0f, 68.0f);
+    }
+    void resized() override
+    {
+        int x = 24;
+        for (auto& b : links_)
+        {
+            b->setSize (10, 22);
+            b->changeWidthToFitText();
+            b->setTopLeftPosition (x, getHeight() - 40);
+            x += b->getWidth() + 14;
+        }
+    }
+
+private:
+    void heading (juce::Graphics& g, const String& t, float y) { drawText (g, t, 24.0f, y, 9.0f, tw::colours::accent, true); }
+    void paragraph (juce::Graphics& g, const String& t, float y, float h)
+    {
+        g.setColour (tw::colours::text);
+        g.setFont (juce::FontOptions (tw::readable (10.0f)));
+        g.drawFittedText (t, juce::Rectangle<int> (24, int (y), getWidth() - 48, int (h)), juce::Justification::topLeft, 5, 1.0f);
+    }
+
+    std::vector<std::unique_ptr<juce::HyperlinkButton>> links_;
 };
 } // namespace
 
@@ -511,7 +595,7 @@ Knob::Knob (juce::AudioProcessorValueTreeState& state, const String& id, const S
     }
     label_.setText (name, juce::dontSendNotification);
     label_.setJustificationType (juce::Justification::centred);
-    label_.setFont (juce::FontOptions (12.0f));
+    label_.setFont (juce::FontOptions (tw::readable (12.0f)).withStyle ("Medium"));
     label_.setInterceptsMouseClicks (false, false); // lies over the slider, between the dial and the value
     addAndMakeVisible (slider_);
     addAndMakeVisible (label_);
@@ -547,6 +631,14 @@ void Section::add (std::unique_ptr<juce::Component> c, float weight)
     items_.emplace_back (std::move (c), weight);
 }
 
+void Section::setBypassed (bool bypassed)
+{
+    for (auto& item : items_)
+        item.first->setAlpha (bypassed ? 0.45f : 1.0f);
+    if (switch_ != nullptr)
+        switch_->setEnabled (!bypassed);
+}
+
 float Section::weight() const
 {
     float w = 0.0f;
@@ -562,8 +654,8 @@ void Section::paint (juce::Graphics& g)
     g.setColour (colours::accent.withAlpha (0.5f));
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 8.0f, 1.0f);
     drawText (g, title_.toUpperCase(), 20.0f, 14.0f, 11.0f, colours::text, true, 130.0f);
-    drawText (g, "Esc or a click on the", 20.0f, 58.0f, 9.0f, colours::dim, false, 130.0f);
-    drawText (g, "effect closes this", 20.0f, 70.0f, 9.0f, colours::dim, false, 130.0f);
+    drawText (g, "Esc or a click on the", 20.0f, 74.0f, 9.0f, colours::dim, false, 130.0f);
+    drawText (g, "effect closes this", 20.0f, 89.0f, 9.0f, colours::dim, false, 130.0f);
 }
 
 void Section::resized()
@@ -587,9 +679,8 @@ void Section::resized()
 namespace
 {
 // the panels of the design (editor coordinates at 1320 x 920)
-const juce::Rectangle<int> kHeaderPanel { 268, 104, 1028, 100 }, kVoicingPanel { 268, 220, 1028, 236 },
-    kFxPanel { 268, 472, 1028, 136 }, kPerformancePanel { 268, 624, 1028, 90 }, kKeyboardPanel { 24, 738, 1272, 138 },
-    kStatusBar { 24, 884, 1272, 24 };
+const juce::Rectangle<int> kHeaderPanel { 268, 104, 1028, 100 }, kVoicingPanel { 268, 220, 1028, 200 },
+    kFxPanel { 268, 436, 1028, 150 }, kPerformancePanel { 268, 602, 1028, 112 }, kKeyboardPanel { 24, 738, 1272, 170 };
 constexpr int kPerformanceStep = 201;
 
 String familyName (Family f)
@@ -604,14 +695,14 @@ String familyLine (Family f)
 }
 String familyKind (Family f) { return f == Family::Hybrid ? "SAMPLED + MODES" : "PHYSICAL MODEL"; }
 
-// the group a Rhodes voicing control starts (the design labels the groups of the tine piano only)
-String voicingGroup (const String& id)
+// the groups of a family's voicing controls, in the order of tw::voicingIds: a title and the number of controls it spans
+std::vector<std::pair<String, int>> voicingGroups (Family f)
 {
-    if (id == ids::hardness) return "HAMMER";
-    if (id == ids::strikePoint) return "TINE";
-    if (id == ids::pickupGap) return "PICKUP";
-    if (id == ids::tonebarDetune) return "RESONANCE";
-    return {};
+    if (f == Family::Tines)
+        return { { "HAMMER", 2 }, { "TINE", 2 }, { "PICKUP", 2 }, { "RESONANCE", 2 } };
+    if (f == Family::Reeds)
+        return { { "HAMMER", 2 }, { "REED", 2 }, { "PICKUP", 2 }, { "DAMPER", 1 } };
+    return { { "ATTACK", 1 }, { "DECAY", 1 }, { "TUNING", 2 } };
 }
 
 String noteName (int note) { return juce::MidiMessage::getMidiNoteName (note, true, true, 4); }
@@ -627,19 +718,26 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     canvas_.painter = [this] (juce::Graphics& g) { paintCanvas (g); };
     addAndMakeVisible (canvas_);
 
+    // the name opens the about box
+    about_.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+    about_.setTooltip ("About ToneWerk");
+    about_.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    about_.onClick = [this] { showAbout(); };
+    canvas_.addAndMakeVisible (about_);
+
     // preset bar
     prevPreset_.setButtonText (utf8 ("\xe2\x80\xb9"));
     nextPreset_.setButtonText (utf8 ("\xe2\x80\xba"));
     prevPreset_.setTooltip ("Previous preset");
     nextPreset_.setTooltip ("Next preset");
     savePreset_.setTooltip ("Save the current settings as a user preset");
-    settings_.setTooltip ("Delete the user preset, reset the voicing");
-    for (auto* b : { &prevPreset_, &nextPreset_, &savePreset_, &settings_ })
+    deletePreset_.setTooltip ("Delete the user preset (moves it to the trash)");
+    for (auto* b : { &prevPreset_, &nextPreset_, &savePreset_, &deletePreset_ })
         canvas_.addAndMakeVisible (*b);
     prevPreset_.onClick = [this] { processor_.presets().step (-1); };
     nextPreset_.onClick = [this] { processor_.presets().step (1); };
     savePreset_.onClick = [this] { savePresetDialog(); };
-    settings_.onClick = [this] { showSettingsMenu(); };
+    deletePreset_.onClick = [this] { deletePreset(); };
     presetBox_.setTextWhenNothingSelected ("(no preset)");
     presetBox_.onChange = [this] {
         const int index = presetBox_.getSelectedId() - 1;
@@ -678,7 +776,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     auto module = [&] (const char* title, const char* valueId, const char* valueName, const char* fixed, const char* switchId) {
         const int index = int (fxModules_.size());
         fxModules_.push_back (std::make_unique<FxModule> (state, utf8 (title), valueId, utf8 (valueName), utf8 (fixed), switchId,
-            [this, index] { openDetails (index); }));
+            index != int (kReverbSection), [this, index] { openDetails (index); }));
         canvas_.addAndMakeVisible (*fxModules_.back());
     };
     module ("Preamp", ids::fxDrive, "Drive", "", nullptr);
@@ -754,15 +852,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     keyboard_.setColour (juce::MidiKeyboardComponent::textLabelColourId, juce::Colour (0xff526179));
     canvas_.addAndMakeVisible (keyboard_);
 
-    status_.setFont (juce::FontOptions (10.0f));
-    status_.setColour (juce::Label::textColourId, tw::colours::dim);
-    status_.setBorderSize ({});
-    status_.setMinimumHorizontalScale (0.8f);
-    canvas_.addAndMakeVisible (status_);
 
     // the design scaled to the window, in its proportions
     setResizable (true, true);
-    setResizeLimits (tw::Canvas::kWidth * 3 / 5, tw::Canvas::kHeight * 3 / 5, tw::Canvas::kWidth * 3 / 2, tw::Canvas::kHeight * 3 / 2);
+    setResizeLimits (tw::Canvas::kWidth * 3 / 4, tw::Canvas::kHeight * 3 / 4, tw::Canvas::kWidth * 3 / 2, tw::Canvas::kHeight * 3 / 2);
     getConstrainer()->setFixedAspectRatio (double (tw::Canvas::kWidth) / double (tw::Canvas::kHeight));
     setWantsKeyboardFocus (true);
     canvas_.setBounds (0, 0, tw::Canvas::kWidth, tw::Canvas::kHeight);
@@ -772,7 +865,11 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     startTimerHz (8);
 }
 
-PluginEditor::~PluginEditor() { setLookAndFeel (nullptr); }
+PluginEditor::~PluginEditor()
+{
+    delete aboutBox_.getComponent(); // an open about box goes with the editor
+    setLookAndFeel (nullptr);
+}
 
 void PluginEditor::paint (juce::Graphics& g) { g.fillAll (tw::colours::background); }
 
@@ -804,25 +901,29 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     g.fillRect (0, 0, tw::Canvas::kWidth, 80);
     g.setColour (panelEdge);
     g.fillRect (0, 79, tw::Canvas::kWidth, 1);
-    g.fillRect (968, 24, 1, 32);
-    drawText (g, "TONEWERK", 24.0f, 23.0f, 27.0f, text, true);
-    drawText (g, "PHYSICAL KEYS", 205.0f, 33.0f, 10.0f, dim);
+    g.fillRect (1040, 24, 1, 32);
+    drawText (g, "TONEWERK", 24.0f, 16.0f, 27.0f, text, true);
+    drawText (g, String ("v") + VERSION, 25.0f, 54.0f, 9.0f, dim); // the version under the name
+    drawText (g, "PHYSICAL KEYS", 205.0f, 30.0f, 10.0f, dim);
     g.setColour (field);
     g.fillRoundedRectangle (342.0f, 17.0f, 438.0f, 46.0f, 6.0f);
     drawText (g, "PRESET", 358.0f, 23.0f, 9.0f, dim, true);
-    drawText (g, "TRANSPOSE", 992.0f, 22.0f, 9.0f, dim, true);
-    drawText (g, "TUNE", 1092.0f, 22.0f, 9.0f, dim, true);
+    drawText (g, "TRANSPOSE", 1062.0f, 17.0f, 9.0f, dim, true);
+    drawText (g, "TUNE", 1182.0f, 17.0f, 9.0f, dim, true);
 
     // the instrument
     const int index = int (std::lround (processor_.state().getRawParameterValue (ids::instrument)->load()));
     const auto& instrument = tw::instrument (index);
     const auto h = kHeaderPanel.toFloat();
-    g.setColour (panel.withAlpha (0.9f));
+    g.setColour (panel.withAlpha (0.94f));
     g.fillRoundedRectangle (h, 8.0f);
     const float hx = h.getX() + 20.0f, hy = h.getY() + 8.0f; // the content inside the frame
     drawText (g, String (index + 1).paddedLeft ('0', 2) + " / " + familyName (instrument.family), hx, hy, 10.0f, accent, true);
     drawMedium (g, instrument.name, hx, hy + 16.0f, 37.0f, text, 560.0f);
     drawText (g, familyLine (instrument.family), hx + 1.0f, hy + 68.0f, 13.0f, dim, false, 560.0f);
+    g.setColour (dim); // the engine's status (loading, the model and its rate) under the badge
+    g.setFont (juce::FontOptions (tw::readable (10.0f)));
+    g.drawFittedText (shownStatus_, juce::Rectangle<int> (int (h.getX()) + 593, int (hy) + 36, 170, 44), juce::Justification::topLeft, 3, 0.85f);
     g.setColour (badge);
     g.fillRoundedRectangle (h.getX() + 593.0f, hy, 147.0f, 26.0f, 6.0f);
     drawText (g, familyKind (instrument.family), h.getX() + 593.0f, hy + 5.0f, 13.0f, badgeText, false, 147.0f,
@@ -831,7 +932,7 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     // panels
     for (const auto& r : { kVoicingPanel, kFxPanel, kPerformancePanel })
     {
-        g.setColour (panel.withAlpha (0.9f));
+        g.setColour (panel.withAlpha (0.94f));
         g.fillRoundedRectangle (r.toFloat(), 8.0f);
     }
     const auto v = kVoicingPanel.toFloat();
@@ -839,10 +940,27 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     drawText (g, "The character beneath the keys", v.getX() + 104.0f, v.getY() + 18.0f, 11.0f, dim);
     g.setColour (panelEdge);
     g.fillRect (v.getX() + 20.0f, v.getY() + 49.0f, v.getWidth() - 40.0f, 1.0f);
-    if (shownFamily_ == int (Family::Tines))
-        for (int i = 0; i < shownVoicing_.size(); ++i)
-            if (const auto group = voicingGroup (shownVoicing_[i]); group.isNotEmpty())
-                drawText (g, group, float (voicing_[shownVoicing_[i]]->getX() + 6), v.getY() + 62.0f, 9.0f, dim, true);
+    // the group titles centred over their controls, a rule to each side
+    if (shownFamily_ >= 0)
+    {
+        int first = 0;
+        for (const auto& [title, count] : voicingGroups (Family (shownFamily_)))
+        {
+            const int last = juce::jmin (first + count, shownVoicing_.size()) - 1;
+            if (last < first)
+                break;
+            const auto a = voicing_[shownVoicing_[first]]->getBounds(), b = voicing_[shownVoicing_[last]]->getBounds();
+            const auto span = juce::Rectangle<float> (float (a.getX() + 8), v.getY() + 58.0f, float (b.getRight() - a.getX() - 16), 16.0f);
+            g.setFont (juce::FontOptions (tw::readable (9.0f), juce::Font::bold));
+            const float w = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), title) + 16.0f;
+            g.setColour (panelEdge);
+            g.fillRect (span.getX(), span.getCentreY(), (span.getWidth() - w) * 0.5f, 1.0f);
+            g.fillRect (span.getCentreX() + w * 0.5f, span.getCentreY(), (span.getWidth() - w) * 0.5f, 1.0f);
+            g.setColour (dim);
+            g.drawText (title, span, juce::Justification::centred, false);
+            first = last + 1;
+        }
+    }
 
     const auto f = kFxPanel.toFloat();
     drawText (g, "EFFECT CHAIN", f.getX() + 20.0f, f.getY() + 16.0f, 11.0f, text, true);
@@ -851,20 +969,23 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
         juce::Justification::topRight);
 
     const auto p = kPerformancePanel.toFloat();
+    if (openModule_ < 0) // else the details of an effect lie over the row
+    {
     const char* labels[] { "HUMANIZE", "VELOCITY", "VOICES", "MIDI LEARN", "MASTER" };
     const char* notes[] { "Per-strike variation", "Velocity curve", "Polyphony limit", "Assign any available CC", "Post-FX output" };
     for (int k = 0; k < 5; ++k)
     {
         const float x = p.getX() + 20.0f + float (k * kPerformanceStep);
-        drawText (g, labels[k], x, p.getY() + 13.0f, 9.0f, dim, true);
-        drawText (g, notes[k], x, p.getY() + 62.0f, 10.0f, dim);
+        drawText (g, labels[k], x, p.getY() + 16.0f, 9.0f, dim, true);
+        drawText (g, notes[k], x, p.getY() + 78.0f, 10.0f, dim);
         if (k > 0)
         {
             g.setColour (panelEdge);
-            g.fillRect (x - 21.0f, p.getY() + 19.0f, 1.0f, 52.0f);
+            g.fillRect (x - 21.0f, p.getY() + 18.0f, 1.0f, 76.0f);
         }
     }
-    drawText (g, "Right-click a control", p.getX() + 20.0f + float (3 * kPerformanceStep), p.getY() + 34.0f, 13.0f, text);
+    drawText (g, "Right-click a control", p.getX() + 20.0f + float (3 * kPerformanceStep), p.getY() + 44.0f, 13.0f, text);
+    }
 
     // keyboard
     const auto k = kKeyboardPanel.toFloat();
@@ -876,51 +997,46 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
             k.getY() + 34.0f, 12.0f, text);
     drawText (g, String (shownKeys_.second - shownKeys_.first + 1) + " keys", k.getX() + 16.0f, k.getY() + 52.0f, 10.0f, dim);
 
-    // status bar
-    const auto s = kStatusBar.toFloat();
-    g.setColour (background);
-    g.fillRoundedRectangle (s, 8.0f);
-    drawText (g, utf8 ("Double-click resets a control \xc2\xb7 Right-click for MIDI Learn \xc2\xb7 v") + VERSION, s.getRight() - 510.0f,
-        s.getY() + 5.0f, 10.0f, dim, false, 500.0f, juce::Justification::topRight);
 }
 
 void PluginEditor::layoutCanvas()
 {
     using R = juce::Rectangle<int>;
+    about_.setBounds (18, 12, 172, 58);
     presetBox_.setBounds (352, 34, 424, 26);
     prevPreset_.setBounds (790, 20, 36, 40);
     nextPreset_.setBounds (832, 20, 36, 40);
-    savePreset_.setBounds (880, 20, 64, 40);
-    transpose_->setBounds (988, 36, 90, 26);
-    tune_->setBounds (1088, 36, 90, 26);
-    settings_.setBounds (1188, 20, 108, 40);
+    savePreset_.setBounds (880, 20, 70, 40);
+    deletePreset_.setBounds (956, 20, 70, 40);
+    transpose_->setBounds (1060, 36, 104, 28);
+    tune_->setBounds (1180, 36, 104, 28);
 
     browser_->setBounds (24, 104, 220, 610);
-    meter_->setBounds (kHeaderPanel.getRight() - 258, kHeaderPanel.getY() + 8, 238, 84);
+    meter_->setBounds (kHeaderPanel.getRight() - 258, kHeaderPanel.getY() + 6, 238, 92);
 
     // voicing: the family's controls in a row, 125 wide at most
     resetVoicing_.setBounds (kVoicingPanel.getRight() - 150, kVoicingPanel.getY() + 11, 140, 28);
     const int n = juce::jmax (1, shownVoicing_.size());
     const int w = juce::jmin (125, 1000 / n);
     for (int i = 0; i < shownVoicing_.size(); ++i)
-        voicing_[shownVoicing_[i]]->setBounds (kVoicingPanel.getX() + 14 + i * w, kVoicingPanel.getY() + 88, w, 130);
+        voicing_[shownVoicing_[i]]->setBounds (kVoicingPanel.getX() + 14 + i * w, kVoicingPanel.getY() + 80, w, 116);
 
     // effect chain
     fxOn_.setBounds (kFxPanel.getX() + 132, kFxPanel.getY() + 13, 32, 20);
     for (size_t i = 0; i < fxModules_.size(); ++i)
-        fxModules_[i]->setBounds (kFxPanel.getX() + 14 + int (i) * 125, kFxPanel.getY() + 45, 118, 77);
+        fxModules_[i]->setBounds (kFxPanel.getX() + 14 + int (i) * 125, kFxPanel.getY() + 46, 118, 92);
     for (auto& s : fxSections_)
         s->setBounds (kPerformancePanel);
 
     // performance row
-    auto cell = [] (int k) { return R (kPerformancePanel.getX() + 16 + k * kPerformanceStep, kPerformancePanel.getY() + 28, 170, 30); };
+    auto cell = [] (int k) { return R (kPerformancePanel.getX() + 16 + k * kPerformanceStep, kPerformancePanel.getY() + 38, 160, 32); };
     humanize_->setBounds (cell (0));
     velocityCurve_->setBounds (cell (1));
     polyphony_->setBounds (cell (2));
     volume_->setBounds (cell (4));
 
     // keyboard: the keys of the instrument over the width
-    const R keys (kKeyboardPanel.getX() + 134, kKeyboardPanel.getY() + 12, kKeyboardPanel.getWidth() - 146, 114);
+    const R keys (kKeyboardPanel.getX() + 134, kKeyboardPanel.getY() + 12, kKeyboardPanel.getWidth() - 146, kKeyboardPanel.getHeight() - 24);
     keyboard_.setBounds (keys);
     int whiteKeys = 0;
     for (int note = keyboard_.getRangeStart(); note <= keyboard_.getRangeEnd(); ++note)
@@ -928,7 +1044,6 @@ void PluginEditor::layoutCanvas()
     keyboard_.setKeyWidth (float (keys.getWidth()) / float (juce::jmax (1, whiteKeys)));
     keyboard_.setBlackNoteLengthProportion (0.6f);
 
-    status_.setBounds (kStatusBar.getX() + 10, kStatusBar.getY() + 4, 750, 16);
 }
 
 void PluginEditor::openDetails (int module)
@@ -941,21 +1056,15 @@ void PluginEditor::openDetails (int module)
     }
     for (auto* c : { humanize_.get(), velocityCurve_.get(), polyphony_.get(), volume_.get() })
         c->setVisible (openModule_ < 0);
+    canvas_.repaint(); // the labels of the performance row
     if (openModule_ >= 0)
         grabKeyboardFocus(); // Escape closes the details
 }
 
-void PluginEditor::showSettingsMenu()
+void PluginEditor::showAbout()
 {
-    auto& presets = processor_.presets();
-    juce::PopupMenu m;
-    m.addItem ("Delete preset" + (presets.currentIsFactory() ? String() : utf8 (" \xe2\x80\x9c") + presets.currentName() + utf8 ("\xe2\x80\x9d")),
-        !presets.currentIsFactory() && presets.currentName().isNotEmpty(), false, [this] { deletePreset(); });
-    m.addItem ("Reset voicing to calibrated", !voicingIsNeutral(), false, [this] { resetVoicing(); });
-    m.addSeparator();
-    m.addSectionHeader (String ("ToneWerk v") + VERSION);
-    m.setLookAndFeel (&lnf_);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&settings_));
+    // inside the editor: the editor's look, and closed with it (the destructor)
+    aboutBox_ = &juce::CallOutBox::launchAsynchronously (std::make_unique<AboutPanel>(), getLocalArea (&about_, about_.getLocalBounds()), this);
 }
 
 void PluginEditor::showInstrument()
@@ -988,14 +1097,16 @@ void PluginEditor::showInstrument()
 void PluginEditor::timerCallback()
 {
     showInstrument();
-    status_.setText (processor_.instrumentStatus(), juce::dontSendNotification);
+    if (const auto status = processor_.instrumentStatus(); status != shownStatus_)
+    {
+        shownStatus_ = status;
+        canvas_.repaint (kHeaderPanel);
+    }
     resetVoicing_.setEnabled (!voicingIsNeutral());
     const bool fx = fxOn_.getToggleState();
     for (size_t i = 0; i < fxSections_.size(); ++i)
     {
-        const float alpha = fx || i == kReverbSection ? 1.0f : 0.45f;
-        fxSections_[i]->setAlpha (alpha);
-        fxModules_[i]->setAlpha (alpha);
+        fxSections_[i]->setBypassed (!fx && i != kReverbSection);
     }
 
     auto& presets = processor_.presets();
@@ -1026,6 +1137,7 @@ void PluginEditor::refreshPresetList()
             selected = int (i) + 1;
     }
     presetBox_.setSelectedId (selected, juce::dontSendNotification);
+    deletePreset_.setEnabled (!shownFactory_ && shownPreset_.isNotEmpty()); // the factory presets stay
 }
 
 void PluginEditor::confirm (const String& title, const String& message, const String& yes, std::function<void()> then)
