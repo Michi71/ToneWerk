@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Michi71
 #include "LookAndFeel.h"
 
+#include <BinaryData.h>
+
 namespace tw
 {
 int knobDiameter (int width, int height)
@@ -10,6 +12,9 @@ int knobDiameter (int width, int height)
 }
 
 LookAndFeel::LookAndFeel()
+    : regular_ (juce::Typeface::createSystemTypefaceFor (BinaryData::InterRegular_ttf, BinaryData::InterRegular_ttfSize)),
+      medium_ (juce::Typeface::createSystemTypefaceFor (BinaryData::InterMedium_ttf, BinaryData::InterMedium_ttfSize)),
+      semiBold_ (juce::Typeface::createSystemTypefaceFor (BinaryData::InterSemiBold_ttf, BinaryData::InterSemiBold_ttfSize))
 {
     using namespace colours;
     setColour (juce::ResizableWindow::backgroundColourId, background);
@@ -177,6 +182,19 @@ juce::Font LookAndFeel::getPopupMenuFont() { return juce::FontOptions (14.0f); }
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
 {
     return juce::FontOptions (juce::jmin (13.0f, float (buttonHeight) * 0.55f));
+}
+
+juce::Typeface::Ptr LookAndFeel::getTypefaceForFont (const juce::Font& font)
+{
+    if (font.getTypefaceName() == juce::Font::getDefaultSansSerifFontName())
+    {
+        if (font.isBold())
+            return semiBold_;
+        if (font.getTypefaceStyle() == "Medium")
+            return medium_;
+        return regular_;
+    }
+    return LookAndFeel_V4::getTypefaceForFont (font);
 }
 
 juce::Label* LookAndFeel::createSliderTextBox (juce::Slider& slider)

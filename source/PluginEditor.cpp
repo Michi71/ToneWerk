@@ -23,6 +23,15 @@ void drawText (juce::Graphics& g, const String& text, float x, float y, float si
     g.drawText (text, juce::Rectangle<float> (x, y, width, size * 1.4f), j, false);
 }
 
+// the design's medium weight (names, large values)
+void drawMedium (juce::Graphics& g, const String& text, float x, float y, float size, juce::Colour colour, float width = 400.0f,
+    juce::Justification j = juce::Justification::topLeft)
+{
+    g.setColour (colour);
+    g.setFont (juce::FontOptions (size).withStyle ("Medium"));
+    g.drawText (text, juce::Rectangle<float> (x, y, width, size * 1.4f), j, false);
+}
+
 // a choice parameter in a ComboBox, attached; with a name above it (the effect details) or alone with a large value (the
 // performance row)
 class ChoiceBox : public juce::Component
@@ -87,7 +96,7 @@ public:
         if (parameter_ == nullptr)
             return;
         g.setColour (tw::colours::text);
-        g.setFont (juce::FontOptions (size_));
+        g.setFont (juce::FontOptions (size_).withStyle ("Medium"));
         g.drawText (parameter_->getCurrentValueAsText().replace ("-", minus), getLocalBounds().withTrimmedLeft (4),
             juce::Justification::centredLeft, true);
     }
@@ -356,7 +365,7 @@ public:
             g.setColour (accent.withAlpha (0.5f));
             g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
         }
-        drawText (g, title_, 10.0f, 10.0f, 11.0f, active ? text : dim);
+        drawMedium (g, title_, 10.0f, 10.0f, 11.0f, active ? text : dim);
         if (dot_ == nullptr)
         {
             g.setColour (accent);
@@ -364,7 +373,7 @@ public:
         }
         drawText (g, valueName_, 10.0f, 35.0f, 9.0f, dim);
         const String shown = value_ != nullptr ? value_->getCurrentValueAsText() : fixedText_;
-        drawText (g, shown, 10.0f, 50.0f, 14.0f, active ? accent : dim, false, 54.0f);
+        drawMedium (g, shown, 10.0f, 50.0f, 14.0f, active ? accent : dim, 54.0f);
         if (value_ != nullptr)
         {
             g.setColour (panelEdge);
@@ -812,7 +821,7 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     g.fillRoundedRectangle (h, 8.0f);
     const float hx = h.getX() + 20.0f, hy = h.getY() + 8.0f; // the content inside the frame
     drawText (g, String (index + 1).paddedLeft ('0', 2) + " / " + familyName (instrument.family), hx, hy, 10.0f, accent, true);
-    drawText (g, instrument.name, hx, hy + 16.0f, 37.0f, text, false, 560.0f);
+    drawMedium (g, instrument.name, hx, hy + 16.0f, 37.0f, text, 560.0f);
     drawText (g, familyLine (instrument.family), hx + 1.0f, hy + 68.0f, 13.0f, dim, false, 560.0f);
     g.setColour (badge);
     g.fillRoundedRectangle (h.getX() + 593.0f, hy, 147.0f, 26.0f, 6.0f);

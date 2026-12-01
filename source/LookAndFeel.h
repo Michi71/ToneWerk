@@ -58,8 +58,13 @@ public:
     juce::Font getPopupMenuFont() override;
     juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
     juce::Label* createSliderTextBox (juce::Slider&) override;
+    // Inter for the default sans-serif font: bold is drawn SemiBold, the style "Medium" Medium, the rest Regular
+    juce::Typeface::Ptr getTypefaceForFont (const juce::Font&) override;
 
     // properties of a control that change its look
     static constexpr const char* big = "twBig"; // a large value (the performance row)
+
+private:
+    juce::Typeface::Ptr regular_, medium_, semiBold_;
 };
 } // namespace tw

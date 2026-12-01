@@ -1348,3 +1348,14 @@ TEST_CASE ("A note struck just before a voicing change rings out", "[audio][voic
         CHECK (std::sqrt (sum / 9.0) > 1e-4);
     }
 }
+
+TEST_CASE ("The editor draws its text in Inter", "[editor]")
+{
+    tw::LookAndFeel lnf;
+    const auto name = [&lnf] (juce::FontOptions options) { return lnf.getTypefaceForFont (juce::Font (options))->getName(); };
+    const auto style = [&lnf] (juce::FontOptions options) { return lnf.getTypefaceForFont (juce::Font (options))->getStyle(); };
+    CHECK (name (juce::FontOptions (12.0f)) == "Inter");
+    CHECK (style (juce::FontOptions (12.0f)) == "Regular");
+    CHECK (style (juce::FontOptions (12.0f).withStyle ("Medium")) == "Medium");
+    CHECK (style (juce::FontOptions (12.0f, juce::Font::bold)) == "SemiBold");
+}
