@@ -190,11 +190,13 @@ tonebar.massByKey=28:630,29:743,30:857,31:971,32:962,33:953,34:945,36:928,37:953
 tonebar.detuneByKey=28:-314,29:-336,30:-392,31:-479,32:-451,33:-457,34:-546,36:-511,37:-601,38:-641,39:-570,40:-663,41:-598,43:-692,44:-705,45:-768,46:-771,47:-745,48:-666,49:-731,50:-751,51:-757,52:-784,53:-972,54:-1004,56:-1067,58:-1035,60:-1067,62:-1180,63:-1171,64:-1163,65:-1076,66:-1380,67:-1171,68:-1048,70:-1148,75:-1074,76:-961,79:-301,80:-286,81:-265,82:-250
 tonebar.t60ByKey=28:4.90,29:4.90,30:4.90,31:4.90,32:4.90,33:4.90,34:4.90,36:4.90,37:4.90,38:4.90,39:4.90,40:4.90,41:4.90,43:4.90,44:4.90,45:4.90,46:4.90,47:4.90,48:4.90,49:4.90,50:4.90,51:4.90,52:4.90,53:0.75,61:0.75,62:0.75,63:0.69,64:0.63,65:0.44,66:0.44,67:0.41,68:0.41,70:0.47,75:0.20,76:0.20,79:0.20,80:0.20,81:0.20,82:0.20
 pickup.axialByKey=28:0.82,47:0.82,48:0.860,50:0.836,52:0.825,53:0.818,55:0.816,57:0.816,58:0.814,60:0.814,62:0.811,64:0.811,65:0.811,67:0.811,69:0.810,71:0.810,72:0.815,74:0.819,76:1
-hammer.coreSpeed=28:1.3,47:1.3,52:1.8,100:1.8
-hammer.coreMs=28:4,47:4,52:0.25,100:0.25
+hammer.coreSpeed=28:1.3,47:1.3,53:1.8,100:1.8
+hammer.coreMs=28:4,47:4,53:0.25,100:0.25
 hammer.coreAlpha=2.5
 tine.lossHfByKey=28:12.89,47:10.35,48:11.39,49:12.54,50:13.8,51:15.19,52:16.72,53:0.05
 tine.lossExpByKey=28:0.2,52:0.2,53:0.7
+tine.lossHf2ByKey=46:4e-06,50:1e-06,51:1e-06,52:4e-06,53:5e-06,54:3e-06,55:2e-06,56:2e-06,57:1e-06,66:1e-06,71:4e-06   # the base curve; 52-56 damp tine mode 3 against the hard strike of the core (docs/ATTACK_WINDOWS.md 63)
+num.maxModesByKey=28:10,51:10,52:4,55:4,56:10,100:10   # E3-G3: no tine mode 4 and above (40.8 f1, 6.7-8 kHz under the 8 kHz low-pass), the hiss of the hard strike (docs/ATTACK_WINDOWS.md 63)
 tonebar.lateralByKey=28:1,57:1,60:0
 pickup.lateralOffset=0.5
 damper.harpT60=28:2,100:2
@@ -203,11 +205,11 @@ decay.release=28:0.286,31:0.252,34:0.35,39:0.22,45:0.243,48:0.252,51:0.23,54:0.2
 hammer.alpha=28:1.4,46:1.4,52:1.0,100:1.0
 tonebar.fastShareByKey=28:0.95,52:0.95,57:0
 tonebar.fastT60ByKey=28:1.15,100:1.15
-hammer.coreKnee=28:0,47:0,52:0.7,100:0.7
+hammer.coreKnee=28:0,47:0,53:0.7,100:0.7
 tine.mode2FastShareByKey=28:0,47:0,52:0.85,100:0.85
 tine.mode2FastT60ByKey=28:0.03,100:0.03
 hammer.contact=28:12.135,34:8.581,40:6.067,46:3.861,52:1.578,58:1.115,64:0.7885,70:0.5577,76:0.3946,82:0.429,88:0.303,94:0.215,100:0.152
-hammer.speedHardeningByKey=28:0,47:0,52:60,100:60
+hammer.speedHardeningByKey=28:0,47:0,53:60,100:60
 # upper tonebar: a second, detuned, short-lived mode above f1, fitted per key from the attack windows
 tonebar.upperT60=0.03
 tonebar.upperSlowT60=0.2
@@ -293,6 +295,8 @@ vel.speedExpMakeup=0.8
 vel.speedExpByKey=28:0.85,29:1,30:0.75,31:1,32:0.85,33:1
 
 pickup.hystQ=0
+tine.lossHf2ByKey=46:4e-06,50:1e-06,66:1e-06,71:4e-06   # not inherited from mark1
+num.maxModesByKey=   # not inherited from mark1
 )"};
 constexpr PresetText kMark5Text{R"(
 # preset:mark5 - calibrated with tools/analysis/calibrate.py against samples/mark5
@@ -347,6 +351,8 @@ tonebar.upperDbByKey=28:-120.00,29:-120.00,30:-120.00,31:-120.00,32:-120.00,33:-
 tonebar.upperVelExpByKey=28:0.00,29:0.00,30:0.00,31:0.00,32:0.00,33:0.00,34:0.00,35:0.00,36:0.00,37:0.00,38:0.00,39:0.00,40:0.00,41:0.00,42:0.00,43:0.00,44:0.00,45:0.00,46:0.00,47:0.00,48:0.00,49:0.00,50:0.00,51:0.00,52:0.00,53:0.00,54:0.00,55:0.00,56:0.00,57:0.00,58:0.00,59:0.00,60:0.00,61:0.00,62:0.00,63:0.00,64:0.00,65:1.61,66:0.00,67:0.00,68:1.15,69:0.00,70:0.76,71:0.00,72:0.45,73:0.00,74:0.00,75:0.00,76:0.87,78:0.00,79:0.00,80:0.00,81:0.00,82:0.00,83:0.75,84:0.00,85:0.77,86:0.78,87:0.44,88:0.37,89:0.04,90:0.05,91:0.91,92:0.49,93:0.73,94:0.00,95:0.20,96:1.36,97:0.38,98:0.65,99:0.19,100:0.00
 
 pickup.hystQ=0
+tine.lossHf2ByKey=46:4e-06,50:1e-06,66:1e-06,71:4e-06   # not inherited from mark1
+num.maxModesByKey=   # not inherited from mark1
 )"};
 constexpr PresetText kMark7Text{R"(
 # preset:mark7 - calibrated with tools/analysis/calibrate.py against samples/mark7
@@ -403,6 +409,8 @@ tonebar.upperSlowT60ByKey=28:0.2,87:0.2,88:0.5,100:0.5
 tonebar.upperFastShareByKey=28:0.85,87:0.85,88:0,100:0
 
 pickup.hystQ=0
+tine.lossHf2ByKey=46:4e-06,50:1e-06,66:1e-06,71:4e-06   # not inherited from mark1
+num.maxModesByKey=   # not inherited from mark1
 )"};
 constexpr PresetText kMark8Text{R"(
 # preset:mark8 - calibrated against the dry Rhodes V8 Pro set (samples/mark8_v8, rendered in pmpiano:
@@ -467,6 +475,7 @@ tonebar.upperDbByKey=28:-120.00,29:-120.00,30:-120.00,31:-120.00,32:-120.00,33:-
 tonebar.upperVelExpByKey=
 
 pickup.hystQ=0
+num.maxModesByKey=   # not inherited from mark1
 )"};
 constexpr PresetText kSparkletopText{R"(
 # preset:sparkletop - calibrated with tools/analysis/calibrate.py against samples/sparkletop
@@ -514,6 +523,8 @@ tonebar.upperRatioByKey=
 tonebar.upperVelExpByKey=
 
 pickup.hystQ=0
+tine.lossHf2ByKey=46:4e-06,50:1e-06,66:1e-06,71:4e-06   # not inherited from mark1
+num.maxModesByKey=   # not inherited from mark1
 )"};
 
 constexpr Preset kPresets[] = {
@@ -685,6 +696,7 @@ const CurveEntry kCurves[] = {
     {"tine.lossHf2ByKey", &Params::lossHf2ByKey, "quadratic high-mode loss per key"},
     {"tine.lossHfByKey", &Params::lossHfByKey, "high-mode loss per key (empty: tine.lossHf)"},
     {"tine.lossExpByKey", &Params::lossExpByKey, "loss exponent per key (empty: tine.lossExp)"},
+    {"num.maxModesByKey", &Params::maxModesByKey, "modes per key, 1..10 (empty: num.maxModes)"},
     {"decay.release",  &Params::releaseT60,   "s, fundamental with damper"},
     {"damper.harpT60", &Params::damperHarpT60, "s, uniform extra decay under the felt (empty: off)"},
     {"damper.velDb", &Params::damperVelDb, "dB damper effectiveness over velocity (empty: off)"},

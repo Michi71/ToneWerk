@@ -254,6 +254,7 @@ struct Params {
     float oversampling = 2.0f;         // 1 or 2
     float femElements  = 20.0f;        // beam elements of the tine model
     float maxModes     = 10.0f;        // modes per key (1..10); fewer = cheaper (embedded)
+    Curve maxModesByKey;             // per key (empty: maxModes): leaves out the tine modes above
     float maxVoices    = 0.0f;         // polyphony limit, 0 = all keys (embedded: CPU budget)
     float sleepDb      = 120.0f;       // a key sleeps when its energy fell by this amount
 
