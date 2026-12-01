@@ -1,46 +1,42 @@
-The MK8 effect chain follows the Rhodes V8 Pro more closely: the Envelope now moves the Mid band, the Mid band has the
-plugin's shape, and drive, compressor and Envelope respond to every instrument at the same point of its dynamics.
+A new editor: light panels on a picture of the instrument, an instrument browser, the effect chain as modules whose
+controls open with a click, and the Inter font. The sound does not change.
 
-![ToneWerk](https://github.com/Michi71/ToneWerk/raw/v0.4.0/docs/images/tonewerk.png)
+![ToneWerk](https://github.com/Michi71/ToneWerk/raw/v0.5.0/docs/images/tonewerk.png)
 
-▶ [Watch the video](https://youtu.be/U0xUk3iMI5s): the first fourteen factory presets one after the other, three minutes (recorded with 0.2.1).
+▶ [Watch the video](https://youtu.be/U0xUk3iMI5s): the first fourteen factory presets one after the other, three minutes (recorded with 0.2.1, the old editor).
 
 ## What is new
 
-- **Envelope moves the Mid band.** As on the Rhodes V8 Pro, a level follower moves the centre of the Mid band up in
-  octaves with the strength of your playing; gain and width of the band stay. At Mid 0 dB the Envelope does nothing:
-  for a touch wah turn **Mid** up and **Mid Freq** down. The separate touch wah of earlier versions is gone.
-- **The Mid band as on the plugin:** measured again on the Rhodes V8 Pro, it lifts or cuts 1.29 times the setting
-  (+15 dB peaks at +19.4 dB) and is narrower (Q 2.85).
-- **Drive and compressor engage later** (6 dB): their level reference had not followed a level change of the engine.
-- **Every instrument is matched to the chain.** Drive, compressor and Envelope were fitted to one Rhodes; each instrument
-  now tells the chain how far it plays from that level (the Mark 8 by 6.9 dB, the grand pianos by 3.7 to 8.2 dB). The
-  Mark 8 sweeps the Mid band as far as the plugin's Rhodes.
-- **No level burst on preset changes:** loading a preset that switches the effects off while notes sound no longer
-  plays the old effects about 10 dB too loud for the length of the fade.
+- **Instrument browser** at the left, grouped by engine (tine pianos, reed pianos, hybrid voices), in place of the
+  instrument choice. A click loads an instrument; with the browser focused (Tab) the arrow keys step through them.
+- **The instrument's header**: name, family, a line about the model, the engine's status and a segmented output meter
+  with the limiter light.
+- **Voicing** in one row, the controls in groups (hammer, tine or reed, pickup, resonance or damper; attack, decay and
+  tuning for the hybrid voices).
+- **The effect chain as modules**, one per effect with its main value. A click opens all its controls in place of the
+  performance row; a second click or Esc closes them. Active effects are white cards; *Off* (its own switch) and
+  *Bypassed* (the chain off) are told apart.
+- **Performance row**: Humanize, Velocity, Voices and Master; Transpose, Tune and these as value bars.
+- **Delete** beside **Save**; a click on the name opens an about box with the version, the licence and the credits.
+- **A window that scales** from 75 to 150 % in its proportions (100 % is 1320 × 920), with larger type and darker knobs
+  for laptop screens. The editor takes the keyboard only while an effect's controls are open, so the host keeps its keys.
 
 ## What changes for existing projects
 
-Projects and user presets of 0.3.x and 0.2.x load; no control, instrument or preset moves, and no parameter changes its
-range. They sound different where they use the effect chain:
-
-- Settings with **Envelope** above 0 and Mid at 0 dB no longer get a wah; with Mid gain the band now sweeps as on the
-  plugin.
-- Settings with **Mid** gain get more of it at the centre (+15 dB is now +19.4 dB) and less on the skirts.
-- **Drive** and **compressor** engage 6 dB later, less the instrument's own amount: on the Mark 8 and the Salamander
-  Grand about 1 to 2 dB earlier than before, on the other instruments 2 to 5 dB later (less compressed, less
-  distorted).
+Projects and user presets of 0.4.x, 0.3.x and 0.2.x load and sound as before: no control, instrument or preset moves,
+and no parameter changes its range. The editor opens larger than before (1320 × 920 instead of 1100 × 680); a host that
+remembers the old size shows it scaled.
 
 ## Downloads
 
 | File | Contents |
 |---|---|
-| `ToneWerk-0.4.0-macOS.zip` | VST3, AU, CLAP, Standalone – universal (Apple Silicon and Intel), macOS 11+ |
-| `ToneWerk-0.4.0-Windows.zip` | VST3, CLAP, Standalone (x64) |
-| `ToneWerk-0.4.0-Linux.zip` | VST3, CLAP, Standalone (x64) |
+| `ToneWerk-0.5.0-macOS.zip` | VST3, AU, CLAP, Standalone – universal (Apple Silicon and Intel), macOS 11+ |
+| `ToneWerk-0.5.0-Windows.zip` | VST3, CLAP, Standalone (x64) |
+| `ToneWerk-0.5.0-Linux.zip` | VST3, CLAP, Standalone (x64) |
 
-Each zip contains the licence (`LICENSE.txt`) and the credits of the recordings the hybrid voices are built from
-(`CREDITS.md`).
+Each zip contains the licence (`LICENSE.txt`) and the credits (`CREDITS.md`): the recordings the hybrid voices are built
+from, the Inter font (SIL Open Font License 1.1) and the background picture.
 
 ## Installation
 
@@ -59,4 +55,4 @@ Copy the plugin formats to the usual folders: macOS `~/Library/Audio/Plug-Ins/VS
 ## Licence
 
 GPL-3.0-or-later; JUCE under the AGPLv3. The banks of the hybrid voices are covered by the licences of their recordings
-(public domain, CC0, CC BY 3.0; `CREDITS.md`).
+(public domain, CC0, CC BY 3.0; `CREDITS.md`); the Inter font by the SIL Open Font License 1.1.
