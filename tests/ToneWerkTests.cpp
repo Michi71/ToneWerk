@@ -383,6 +383,29 @@ TEST_CASE ("The editor opens", "[editor]")
     });
 }
 
+TEST_CASE ("Closing the editor with the about box open does not crash", "[editor]")
+{
+    PluginProcessor plugin;
+    plugin.prepareToPlay (48000.0, 512);
+    std::unique_ptr<juce::AudioProcessorEditor> editor (plugin.createEditor());
+    REQUIRE (editor != nullptr);
+    juce::Button* about = nullptr;
+    std::function<void (juce::Component&)> findAbout = [&] (juce::Component& c) {
+        if (auto* b = dynamic_cast<juce::Button*> (&c); b != nullptr && b->getTooltip() == "About ToneWerk")
+            about = b;
+        for (auto* child : c.getChildren())
+            findAbout (*child);
+    };
+    findAbout (*editor);
+    REQUIRE (about != nullptr);
+    const int before = editor->getNumChildComponents();
+    about->onClick();
+    CHECK (editor->getNumChildComponents() == before + 1); // the box is open, inside the editor
+    editor.reset();                                         // ... and goes with it
+    juce::MessageManager::getInstance()->runDispatchLoopUntil (50);
+    SUCCEED();
+}
+
 // writes a PNG of the editor to $TONEWERK_SNAPSHOT, with the instrument $TONEWERK_SNAPSHOT_INSTRUMENT (an engine preset id;
 // default the first); with $TONEWERK_SNAPSHOT_MIDI set, a few learned CCs, one control learning and the MIDI learn menu of the
 // drive knob drawn in; with $TONEWERK_SNAPSHOT_DETAILS the details of an effect open, with $TONEWERK_SNAPSHOT_ABOUT the about

@@ -955,7 +955,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
 PluginEditor::~PluginEditor()
 {
-    delete aboutBox_.getComponent(); // an open about box goes with the editor
+    // an open about box goes with the editor; it belongs to its modal callback, so it is dismissed, not deleted
+    if (aboutBox_ != nullptr)
+        aboutBox_->dismiss();
     setLookAndFeel (nullptr);
 }
 
