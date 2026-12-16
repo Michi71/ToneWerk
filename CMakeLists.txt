@@ -7,8 +7,9 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(PamplejuceVersion)
 include(CPM)
 include(PamplejuceMacOS)
-# the libc++ of current SDKs no longer supports the template's 10.14
-set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version" FORCE)
+# 10.15, so the plugins load on Catalina; the template's 10.14 no longer
+# builds with the libc++ of current SDKs
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Minimum macOS version" FORCE)
 include(JUCEDefaults)
 
 set(PROJECT_NAME "ToneWerk")
