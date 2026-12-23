@@ -1,26 +1,26 @@
-ToneWerk is now built for macOS 10.15 Catalina and later. The sound, the editor and the instruments do not change.
+The macOS CLAP and the standalone app now carry a valid signature, as the VST3 and the AU did. The sound, the editor and the instruments do not change.
 
-![ToneWerk](https://github.com/Michi71/ToneWerk/raw/v0.5.2/docs/images/tonewerk.png)
+![ToneWerk](https://github.com/Michi71/ToneWerk/raw/v0.5.3/docs/images/tonewerk.png)
 
 ▶ [Watch the video](https://youtu.be/U0xUk3iMI5s): the first fourteen factory presets one after the other, three minutes (recorded with 0.2.1, the old editor).
 
 ## What is new
 
-- **macOS 10.15 Catalina:** the plugins and the app are now built for macOS 10.15 and later. Until now they required
-  macOS 11 Big Sur, and on Catalina they did not load reliably
-  ([issue #1 of Donald SH1010](https://github.com/Michi71/Donald_SH1010/issues/1)).
+- **macOS signatures:** the CLAP and the standalone app went out without a signature of their bundle. All four macOS bundles
+  are now signed ad hoc when they are complete, and every build checks the signatures. They are still not notarized by Apple
+  (see *Known limitations*).
 
 ## What changes for existing projects
 
-Nothing: projects and user presets of 0.5.1 and earlier load and sound exactly as before.
+Nothing: projects and user presets of 0.5.2 and earlier load and sound exactly as before.
 
 ## Downloads
 
 | File | Contents |
 |---|---|
-| `ToneWerk-0.5.2-macOS.zip` | VST3, AU, CLAP, Standalone – universal (Apple Silicon and Intel), macOS 10.15+ |
-| `ToneWerk-0.5.2-Windows.zip` | VST3, CLAP, Standalone (x64) |
-| `ToneWerk-0.5.2-Linux.zip` | VST3, CLAP, Standalone (x64) |
+| `ToneWerk-0.5.3-macOS.zip` | VST3, AU, CLAP, Standalone – universal (Apple Silicon and Intel), macOS 10.15+ |
+| `ToneWerk-0.5.3-Windows.zip` | VST3, CLAP, Standalone (x64) |
+| `ToneWerk-0.5.3-Linux.zip` | VST3, CLAP, Standalone (x64) |
 
 Each zip contains the licence (`LICENSE.txt`) and the credits (`CREDITS.md`): the recordings the hybrid voices are built
 from, the Inter font (SIL Open Font License 1.1) and the background picture.
@@ -32,7 +32,8 @@ Copy the plugin formats to the usual folders: macOS `~/Library/Audio/Plug-Ins/VS
 
 ## Known limitations
 
-- The builds are **not signed**. macOS: `xattr -dr com.apple.quarantine <plugin or app>`; Windows SmartScreen asks for
+- The macOS builds are signed ad hoc, **not notarized**: if macOS blocks them, allow them under System Settings > Privacy &
+  Security, or run `xattr -dr com.apple.quarantine <plugin or app>`. The Windows builds are not signed; SmartScreen asks for
   confirmation.
 - While notes ring out after a voicing change, two instruments compute. A further change in that time fades the ringing
   notes out, and switching the instrument fades as before.
