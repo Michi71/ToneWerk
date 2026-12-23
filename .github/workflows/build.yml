@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Michi71
-# Build, test and validate ToneWerk on macOS, Linux and Windows (from the Pamplejuce template, without signing and IPP).
+# Build, test and validate ToneWerk on macOS, Linux and Windows (from the Pamplejuce template, without IPP).
 # The instruments need no banks at run time: the physical models compute everything, the banks of the hybrid voices are compiled in
 # (engine/hybrid/banks, generated into sources at build time).
 name: Build
@@ -122,6 +122,51 @@ jobs:
           curl -LO "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_${{ runner.os }}.zip"
           7z x pluginval_${{ runner.os }}.zip
           ${{ matrix.pluginval-binary }} --strictness-level 10 --verbose --validate "${{ env.VST3_PATH }}"
+
+      # Releases (and runs started by hand) sign the macOS bundles with the
+      # Developer ID and notarize them, once the secrets are set (docs/signing.md).
+      # Without them the bundles keep the ad hoc signature from above.
+      - name: Sign and notarize (macOS)
+        if: runner.os == 'macOS' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+        run: |
+          if [ -z "$MACOS_CERTIFICATE_P12" ]; then
+            echo "::notice::No signing certificate among the secrets: the macOS bundles stay signed ad hoc only."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*\([0-9A-F]\{40\}\) "Developer ID Application.*/\1/p' | head -1)
+          if [ -z "$identity" ]; then
+            echo "::error::The certificate holds no Developer ID Application identity."
+            exit 1
+          fi
+          if [ -n "$NOTARY_KEY_P8" ]; then
+            printf '%s\n' "$NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+            export NOTARY_KEY_PATH="$RUNNER_TEMP/notary.p8"
+          else
+            echo "::warning::No notary key among the secrets: signed, but not notarized, so Gatekeeper still blocks the bundles."
+          fi
+          SIGN_IDENTITY="$identity" tools/ci/macos_sign.sh "${{ env.ARTIFACTS_PATH }}"
+
+      - name: Remove the signing keychain
+        if: always() && runner.os == 'macOS'
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
+          rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/certificate.p12"
 
       - name: Zip
         working-directory: ${{ env.ARTIFACTS_PATH }}

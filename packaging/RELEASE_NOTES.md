@@ -32,9 +32,8 @@ Copy the plugin formats to the usual folders: macOS `~/Library/Audio/Plug-Ins/VS
 
 ## Known limitations
 
-- The macOS builds are signed ad hoc, **not notarized**: if macOS blocks them, allow them under System Settings > Privacy &
-  Security, or run `xattr -dr com.apple.quarantine <plugin or app>`. The Windows builds are not signed; SmartScreen asks for
-  confirmation.
+- The Windows builds are **not signed**; SmartScreen asks for confirmation. (The macOS builds are signed with a Developer ID and
+  notarized by Apple.)
 - While notes ring out after a voicing change, two instruments compute. A further change in that time fades the ringing
   notes out, and switching the instrument fades as before.
 - A change of **Tune** rebuilds the instrument like a voicing control, and the decay times change with the pitch (by 6 %

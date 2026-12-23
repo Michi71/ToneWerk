@@ -154,8 +154,10 @@ compiled into it. The engines render mono; the effect chain and the reverb make 
 `.github/workflows/build.yml` builds and tests on macOS (universal), Linux and Windows, validates the VST3 with pluginval
 (strictness 10) and uploads one zip per platform. The compiles come from sccache (GitHub's cache); link-time optimisation, whose
 links cannot be cached and took most of a build, is on only for a `v*` tag, which creates a release with the three zips (each with `LICENSE` and
-`packaging/CREDITS.md`); its text is `packaging/RELEASE_NOTES.md`, so update that file and `VERSION` before tagging. A tag with a hyphen (`v0.3.0-beta1`) makes a pre-release. The macOS
-bundles are signed ad hoc, not notarized, and the Windows builds are not signed: macOS reports them as unidentified (`xattr -dr com.apple.quarantine <plugin>`), Windows SmartScreen likewise.
+`packaging/CREDITS.md`); its text is `packaging/RELEASE_NOTES.md`, so update that file and `VERSION` before tagging. A tag with a hyphen (`v0.3.0-beta1`) makes a pre-release. On a tag, and on a
+run started by hand, the macOS bundles are signed with a Developer ID and notarized by Apple ([docs/signing.md](docs/signing.md)); all other
+builds are signed ad hoc. Releases up to 0.5.3 are not notarized (`xattr -dr com.apple.quarantine <plugin>`). The Windows builds are not signed:
+SmartScreen reports them as unidentified.
 
 ## Licence
 
