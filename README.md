@@ -156,7 +156,7 @@ compiled into it. The engines render mono; the effect chain and the reverb make 
 links cannot be cached and took most of a build, is on only for a `v*` tag, which creates a release with the three zips (each with `LICENSE` and
 `packaging/CREDITS.md`); its text is `packaging/RELEASE_NOTES.md`, so update that file and `VERSION` before tagging. A tag with a hyphen (`v0.3.0-beta1`) makes a pre-release. On a tag, and on a
 run started by hand, the macOS bundles are signed with a Developer ID and notarized by Apple ([docs/signing.md](docs/signing.md)); all other
-builds are signed ad hoc. Releases up to 0.5.3 are not notarized (`xattr -dr com.apple.quarantine <plugin>`). The Windows builds are not signed:
+builds are signed ad hoc. The Windows builds are not signed:
 SmartScreen reports them as unidentified.
 
 ## Licence
