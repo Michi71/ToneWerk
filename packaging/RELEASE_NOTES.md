@@ -1,26 +1,25 @@
-The macOS CLAP and the standalone app now carry a valid signature, as the VST3 and the AU did. The sound, the editor and the instruments do not change.
+The macOS plugins and the app are now signed with a Developer ID and notarized by Apple. The sound, the editor and the instruments do not change.
 
-![ToneWerk](https://github.com/Michi71/ToneWerk/raw/v0.5.3/docs/images/tonewerk.png)
+![ToneWerk](https://github.com/Michi71/ToneWerk/raw/v0.5.4/docs/images/tonewerk.png)
 
 ▶ [Watch the video](https://youtu.be/U0xUk3iMI5s): the first fourteen factory presets one after the other, three minutes (recorded with 0.2.1, the old editor).
 
 ## What is new
 
-- **macOS signatures:** the CLAP and the standalone app went out without a signature of their bundle. All four macOS bundles
-  are now signed ad hoc when they are complete, and every build checks the signatures. They are still not notarized by Apple
-  (see *Known limitations*).
+- **macOS, signed and notarized:** the plugins and the standalone app are now signed with a Developer ID and notarized by
+  Apple. macOS opens them without a warning, and nothing has to be allowed under System Settings > Privacy & Security any more.
 
 ## What changes for existing projects
 
-Nothing: projects and user presets of 0.5.2 and earlier load and sound exactly as before.
+Nothing: projects and user presets of 0.5.3 and earlier load and sound exactly as before.
 
 ## Downloads
 
 | File | Contents |
 |---|---|
-| `ToneWerk-0.5.3-macOS.zip` | VST3, AU, CLAP, Standalone – universal (Apple Silicon and Intel), macOS 10.15+ |
-| `ToneWerk-0.5.3-Windows.zip` | VST3, CLAP, Standalone (x64) |
-| `ToneWerk-0.5.3-Linux.zip` | VST3, CLAP, Standalone (x64) |
+| `ToneWerk-0.5.4-macOS.zip` | VST3, AU, CLAP, Standalone – universal (Apple Silicon and Intel), macOS 10.15+ |
+| `ToneWerk-0.5.4-Windows.zip` | VST3, CLAP, Standalone (x64) |
+| `ToneWerk-0.5.4-Linux.zip` | VST3, CLAP, Standalone (x64) |
 
 Each zip contains the licence (`LICENSE.txt`) and the credits (`CREDITS.md`): the recordings the hybrid voices are built
 from, the Inter font (SIL Open Font License 1.1) and the background picture.
