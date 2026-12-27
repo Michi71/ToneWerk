@@ -30,8 +30,18 @@ const std::vector<Instrument>& instruments()
         { Family::Reeds, "pianet", "Hohner Pianet T", 0.0f, -0.7f },
         { Family::Hybrid, "clavinet", "Hohner Clavinet D6", 3.0f, -3.4f },
         { Family::Hybrid, "splendid_hybrid", "Splendid Grand Piano", -3.0f, -3.7f },
-        { Family::Hybrid, "salamander", "Salamander Grand Piano", 1.0f, -8.2f },
-        { Family::Hybrid, "upright", "Upright Piano KW", -4.0f, -4.2f },
+        { Family::Hybrid, "salamander",      "Salamander Grand Piano", 1.0f, -8.2f },
+        { Family::Hybrid, "upright",         "Upright Piano KW",    -4.0f, -4.2f },
+        // With outputGain=1.0, safetyClip runs as designed (tanh above 0.8) — raw peak ~-1 dBFS.
+        // trimDb brings the level to match Rhodes mark1 at -12.5 dBFS: -11.5 dB.
+        // fxLevelDb matched to Rhodes reference level.
+        // With outputGain=1.0, safetyClip runs as designed (tanh above 0.8).
+        // trimDb measured: concert-grand C4 v127 peak = -16.8 dBFS vs Rhodes mark1 = -12.5 dBFS → +4.3 dB.
+        { Family::Modal,  "concert-grand",  "Concert Grand",       4.3f,  -1.2f },
+        { Family::Modal,  "soft-felt",      "Soft Felt Grand",     4.3f,  -1.2f },
+        { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -1.2f },
+        { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -1.2f },
+        { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -1.2f },
     };
     return all;
 }
@@ -77,6 +87,22 @@ int polyphonyVoices (int choice)
     return kPolyphony[juce::jlimit (0, int (std::size (kPolyphony)) - 1, choice)];
 }
 
+const juce::StringArray& qualityChoices()
+{
+    // Indices are frozen (saved in projects): 0=Low, 1=Medium, 2=High, 3=Economy, 4=Custom.
+    static const juce::StringArray choices { "Low", "Medium", "High", "Economy", "Custom" };
+    return choices;
+}
+
+engines::Setup::Quality qualityValue (int choice)
+{
+    if (choice == 0) return engines::Setup::Quality::Low;
+    if (choice == 2) return engines::Setup::Quality::High;
+    if (choice == 3) return engines::Setup::Quality::VeryLow;
+    if (choice == 4) return engines::Setup::Quality::Custom;
+    return engines::Setup::Quality::Medium;
+}
+
 const juce::StringArray& voicingIds (Family family)
 {
     static const juce::StringArray tines { ids::hardness, ids::hammerMass, ids::strikePoint, ids::gauge, ids::pickupGap,
@@ -84,7 +110,9 @@ const juce::StringArray& voicingIds (Family family)
     static const juce::StringArray reeds { ids::hardness, ids::hammerMass, ids::strikePoint, ids::gauge, ids::pickupGap,
         ids::pickupOffset, ids::damperRelease };
     static const juce::StringArray hybrid { ids::hardness, ids::decay, ids::unison, ids::stretch };
-    return family == Family::Tines ? tines : family == Family::Reeds ? reeds : hybrid;
+    static const juce::StringArray modal  {};
+    return family == Family::Tines ? tines : family == Family::Reeds ? reeds
+         : family == Family::Modal  ? modal : hybrid;
 }
 
 const juce::StringArray& allVoicingIds()
@@ -295,10 +323,20 @@ Layout createParameterLayout()
     model->addChild (number (ids::damperRelease, "Damper Release", { -90.0f, 300.0f, 1.0f }, 0.0f, "%", 0));
     layout.add (std::move (model));
 
-    // the polyphony limit (an engine setting: a change rebuilds the instrument); last, after the voicing
+    // the polyphony limit and quality (engine settings: a change rebuilds the instrument); last, after the voicing
     auto engine = std::make_unique<juce::AudioProcessorParameterGroup> ("engine", "Engine", "|");
     engine->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ids::polyphony, kVersion }, "Polyphony",
         polyphonyChoices(), 0));
+    engine->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ids::quality, kVersion }, "Quality",
+        qualityChoices(), 1)); // default: Medium
+    // custom quality parameters — only used when quality == Custom; excluded from presets
+    engine->addChild (number (ids::customBoardFTop,    "Board Ceiling",   { 500.0f,  5000.0f, 100.0f }, 3000.0f, " Hz", 0));
+    engine->addChild (number (ids::customStringFMax,   "String Ceiling",  { 1000.0f, 16000.0f, 500.0f }, 8000.0f, " Hz", 0));
+    engine->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::customHorizontal,   kVersion }, "Horizontal",   true));
+    engine->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::customLongitudinal, kVersion }, "Longitudinal", true));
+    engine->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::customDuplex,       kVersion }, "Duplex",       true));
+    engine->addChild (number (ids::customOversampling, "Oversampling",    { 1.0f, 8.0f, 1.0f }, 8.0f, "×", 0));
+    engine->addChild (number (ids::customFarEnd,       "Far End",         { 0.0f, 1.0f, 0.1f }, 1.0f, "", 1));
     layout.add (std::move (engine));
 
     // how the instrument answers the player: the velocity curve, transpose, tune (presets store them like every parameter)
@@ -322,7 +360,9 @@ const juce::StringArray& allParameterIds()
         ids::reverbOn, ids::reverbMix, ids::reverbSize, ids::reverbDecay, ids::reverbDamping, ids::reverbPredelay, ids::reverbWidth,
         ids::humanize,
         ids::hammerMass, ids::strikePoint, ids::gauge, ids::pickupGap, ids::pickupOffset, ids::tonebarDetune, ids::damperRelease,
-        ids::polyphony,
+        ids::polyphony, ids::quality,
+        ids::customBoardFTop, ids::customStringFMax, ids::customHorizontal,
+        ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd,
         ids::velocityCurve, ids::transpose, ids::tune
     };
     return all;

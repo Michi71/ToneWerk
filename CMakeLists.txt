@@ -68,7 +68,7 @@ target_sources(SharedCode INTERFACE ${SourceFiles})
 
 # the editor's background picture and its font, Inter (assets/README.md)
 juce_add_binary_data(ToneWerkAssets SOURCES assets/background.jpg assets/fonts/Inter-Regular.ttf assets/fonts/Inter-Medium.ttf
-    assets/fonts/Inter-SemiBold.ttf)
+    assets/fonts/Inter-SemiBold.ttf demo/ToneWerk-Demo.mid)
 set_target_properties(ToneWerkAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 pamplejuce_xcode_prettify()
@@ -100,6 +100,12 @@ endif()
 
 target_link_libraries("${PROJECT_NAME}" PRIVATE SharedCode)
 
+# The Standalone needs the .bank files copied next to it before it can load instruments.
+add_dependencies("${PROJECT_NAME}_Standalone" hybrid_banks_copy)
+
 pamplejuce_add_tests()
+
+# Give the test target access to OpenPiano's public headers (for the adapter fidelity test)
+target_include_directories(Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/engine/modal/include")
 
 include(GitHubENV)

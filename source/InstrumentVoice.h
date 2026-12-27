@@ -27,6 +27,16 @@ struct VoiceConfig
     engines::Voicing voicing;
     int maxVoices = 0; // polyphony limit, 0: every key
     float tuneCents = 0; // pitch of the whole instrument: the resampler plays the engine this much faster or slower
+    engines::Setup::Quality quality = engines::Setup::Quality::Medium; // modal engine quality
+
+    // custom quality values — only used when quality == Custom
+    double customBoardFTop    = 3000.0;
+    double customStringFMax   = 8000.0;
+    bool   customHorizontal   = true;
+    bool   customLongitudinal = true;
+    bool   customDuplex       = true;
+    int    customOversampling  = 8;
+    double customFarEnd       = 1.0;
 
     // the voicing controls in a fixed order (comparison, signature)
     std::array<float, 11> voicingValues() const
@@ -38,8 +48,15 @@ struct VoiceConfig
 
     bool operator== (const VoiceConfig& o) const
     {
-        if (instrument != o.instrument || maxVoices != o.maxVoices || !juce::exactlyEqual (tuneCents, o.tuneCents))
+        if (instrument != o.instrument || maxVoices != o.maxVoices || !juce::exactlyEqual (tuneCents, o.tuneCents)
+            || quality != o.quality)
             return false;
+        if (quality == engines::Setup::Quality::Custom)
+            if (!juce::exactlyEqual (customBoardFTop, o.customBoardFTop) || !juce::exactlyEqual (customStringFMax, o.customStringFMax)
+                || customHorizontal != o.customHorizontal || customLongitudinal != o.customLongitudinal
+                || customDuplex != o.customDuplex || customOversampling != o.customOversampling
+                || !juce::exactlyEqual (customFarEnd, o.customFarEnd))
+                return false;
         const auto a = voicingValues(), b = o.voicingValues();
         for (size_t i = 0; i < a.size(); ++i)
             if (!juce::exactlyEqual (a[i], b[i]))
@@ -78,10 +95,10 @@ public:
         if (engine_)
             engine_->noteOn (note, velocity);
     }
-    void noteOff (int note)
+    void noteOff (int note, int releaseVelocity = 64)
     {
         if (engine_)
-            engine_->noteOff (note);
+            engine_->noteOff (note, releaseVelocity);
     }
     void controller (int cc, int value)
     {
@@ -113,9 +130,11 @@ private:
 
     Resampler resampler_;
     bool resample_ = false;
-    std::vector<float> pad_; // delay line that fills the voice's latency up to the reported one
+    std::vector<float> pad_;      // delay line (left / mono) that fills the voice's latency up to the reported one
+    std::vector<float> padRight_; // right-channel delay line for stereo engines (same size as pad_)
     size_t padAt_ = 0;
     void delay (float* x, int n);
+    void delayStereo (float* left, float* right, int n);
     std::atomic<bool> failed_ { false };
 
     bool finite (const float* x, int n) const;

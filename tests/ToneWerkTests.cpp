@@ -93,7 +93,7 @@ TEST_CASE ("The instruments are the presets of the three engines", "[parameters]
     CHECK (tw::instrumentNames().size() == instrumentCount());
     // every preset of every engine is an instrument, and every instrument a preset of its engine
     int presets = 0;
-    for (const auto family : { Family::Tines, Family::Reeds, Family::Hybrid })
+    for (const auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
         for (int k = 0; k < tw::engines::presetCount (family); ++k, ++presets)
         {
             const auto id = tw::engines::presetId (family, k);
@@ -1167,8 +1167,16 @@ TEST_CASE ("The plugin reports one latency and every voice has it", "[audio][lat
     }
 
     // the padding is a plain delay: a hybrid voice (it repeats a strike bit for bit) with and without it
+    // Find the last hybrid instrument
     tw::VoiceConfig config;
-    config.instrument = instrumentCount() - 1;
+    {
+        int hybridIdx = -1;
+        for (int i = 0; i < instrumentCount(); ++i)
+            if (tw::instrument (i).family == tw::engines::Family::Hybrid)
+                hybridIdx = i;
+        REQUIRE (hybridIdx >= 0);
+        config.instrument = hybridIdx;
+    }
     tw::InstrumentVoice plain (config), padded (config);
     plain.prepare (48000.0, 512);
     padded.prepare (48000.0, 512, 28);

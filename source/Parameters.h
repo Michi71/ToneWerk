@@ -66,6 +66,16 @@ namespace ids
     inline constexpr const char* humanize = "humanize";
     // polyphony limit for slower computers: over it a new key makes the quietest voice fade out (a rebuild of the instrument)
     inline constexpr const char* polyphony = "polyphony";
+    // modal piano quality: trades CPU cost for physical accuracy (a rebuild of the instrument)
+    inline constexpr const char* quality = "quality";
+    // custom quality parameters (only active when quality == Custom; excluded from presets)
+    inline constexpr const char* customBoardFTop    = "custom_board_ftop";
+    inline constexpr const char* customStringFMax   = "custom_string_fmax";
+    inline constexpr const char* customHorizontal   = "custom_horizontal";
+    inline constexpr const char* customLongitudinal = "custom_longitudinal";
+    inline constexpr const char* customDuplex       = "custom_duplex";
+    inline constexpr const char* customOversampling = "custom_oversampling";
+    inline constexpr const char* customFarEnd       = "custom_far_end";
     // fits the plugin to the keyboard: bends the velocity of every note-on (VelocityCurve.h)
     inline constexpr const char* velocityCurve = "velocity_curve";
     // the keys shifted by semitones, and the pitch of the whole instrument in cents (a rebuild of the instrument)
@@ -92,6 +102,8 @@ juce::String instrumentId (int index);
 // the choices of the polyphony parameter and the voice limit of each (0: every key)
 const juce::StringArray& polyphonyChoices();
 int polyphonyVoices (int choice);
+const juce::StringArray& qualityChoices();
+engines::Setup::Quality qualityValue (int choice);
 
 // the voicing controls of a family, in the order of the panel
 const juce::StringArray& voicingIds (engines::Family family);

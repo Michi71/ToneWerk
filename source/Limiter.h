@@ -9,6 +9,8 @@
 // Below the threshold it passes the signal bit for bit.
 #pragma once
 
+#include <juce_audio_basics/juce_audio_basics.h>
+
 namespace tw
 {
 class Limiter
@@ -20,6 +22,13 @@ public:
     void prepare (double sampleRate);
     void reset() { gain_ = minGain_ = 1.0f; }
     void process (float* left, float* right, int n); // right may be nullptr (mono)
+
+    // Single-pass: apply volume gain, limit, softClip, and accumulate peak meters.
+    // Returns peak levels in peakLeft/peakRight (peakRight == peakLeft when mono).
+    void processAll (float* left, float* right, int n,
+                     juce::SmoothedValue<float>& volumeGain,
+                     float& peakLeft, float& peakRight);
+
     float gain() const { return gain_; }
     // the lowest gain since the last call (a meter): 1 when the limiter held nothing back
     float takeMinGain()
