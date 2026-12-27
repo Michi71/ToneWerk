@@ -186,6 +186,7 @@ void ModalPiano::prepare (double newSampleRate, const Settings& newSettings)
     segmentScratch.reserve (2 * strings.size());
     hammerList.reserve (keys.size());
     longList.reserve (strings.size());
+    frameList.reserve (strings.size()); // TW: checkActivity() fills it on the audio thread
 
     reset();
 }
@@ -1045,6 +1046,37 @@ void ModalPiano::runAction (double& force, double& left, double& right)
     right += f * action.panRight;
 }
 
+// TW: begin — reset without allocating
+void ModalPiano::clearBodyAndFrame()
+{
+    // what buildBody() sets to rest
+    for (auto& a : airModes)
+        a.x1 = a.x2 = a.y1 = a.y2 = 0;
+    airPressure = 0;
+    bridgeMassState.fill (0);
+    for (auto* filters : { &highBoardLeft, &highBoardRight })
+        for (auto& b : *filters)
+            b.x1 = b.x2 = b.y1 = b.y2 = 0;
+    for (auto& r : reflections)
+        r.state = 0;
+    std::fill (roomBufLeft.begin(), roomBufLeft.end(), 0.0f);
+    std::fill (roomBufRight.begin(), roomBufRight.end(), 0.0f);
+    roomPos = 0;
+    beamLpLeft = beamLpRight = 0;
+    for (auto* diffusers : { &diffLeft, &diffRight })
+        for (auto& d : *diffusers)
+        {
+            std::fill (d.buf.begin(), d.buf.end(), 0.0f);
+            d.pos = 0;
+        }
+    // and buildFrame()
+    std::fill (frame.wr.begin(), frame.wr.end(), 0.0f);
+    std::fill (frame.wi.begin(), frame.wi.end(), 0.0f);
+    frame.accel.fill (0); frame.lastVel.fill (0); frame.force.fill (0);
+    frame.knock = 0;
+}
+// TW: end
+
 void ModalPiano::reset()
 {
     for (auto& st : strings)
@@ -1067,18 +1099,19 @@ void ModalPiano::reset()
     zoneSideForce.fill (0); zoneSideAccel.fill (0); lastZoneSideVel.fill (0); zoneSideBoardVel.fill (0);
     lastHorizontalVelocity = horizontalAcceleration = 0;
     resistiveLpLeft = resistiveLpRight = resistiveLp2Left = resistiveLp2Right = resistiveLp3Left = resistiveLp3Right = 0;
-    buildBody();
-    buildFrame();
+    clearBodyAndFrame(); // TW: was buildBody(); buildFrame(); which allocate - a host's All Notes Off comes here on the audio thread
     dcLeft = dcRight = dcInLeft = dcInRight = 0;
     sustain = false;
     pedalLevel = 0;
     pedalGrip = 1.0;
     sostenutoDown = false;
 
+    fadingKeys_ = 0; // TW: voice limit
     for (auto& k : keyState)
     {
         k.down = false;
         k.sostenuto = false;
+        k.fadeOut = 0; // TW: voice limit
         k.hammer = {};
     }
     for (auto& s : strings)
@@ -1247,6 +1280,103 @@ void ModalPiano::setSostenuto (bool down)
     checkActivity();
 }
 
+// TW: begin — voice limit
+bool ModalPiano::isSounding (const KeyState& ks) const
+{
+    for (int i = 0; i < ks.numStrings; ++i)
+        if (strings[(size_t) (ks.firstString + i)].activity == Activity::Full)
+            return true;
+    return false;
+}
+
+int ModalPiano::soundingKeyCount() const
+{
+    int count = 0;
+    for (const auto& ks : keyState)
+        count += isSounding (ks) ? 1 : 0;
+    return count;
+}
+
+// While the limit is reached, the quietest key gives up: a released key before one that is held or rings on a
+// pedal, a key still under its hammer last. Keys already fading out do not count.
+void ModalPiano::makeRoom (int keyIndex)
+{
+    if (maxKeys_ <= 0)
+        return;
+    const auto& struck = keyState[(size_t) keyIndex];
+    if (isSounding (struck) && struck.fadeOut <= 0)
+        return; // struck again: it has its place already
+    for (;;)
+    {
+        int playing = 0, victim = -1;
+        bool victimReleased = false;
+        double victimLevel = 0;
+        for (size_t k = 0; k < keyState.size(); ++k)
+        {
+            const auto& ks = keyState[k];
+            if ((int) k == keyIndex || ks.fadeOut > 0 || ! isSounding (ks))
+                continue;
+            ++playing;
+            const bool released = strings[(size_t) ks.firstString].damped;
+            double level = ks.hammer.active ? 1e30 : 0.0;
+            forEachStringConst (ks, [&] (const String& s)
+            {
+                // by the force on the bridge: a bass string moves much further than an equally loud treble string
+                forModes (s, s.count, [&] (size_t j)
+                {
+                    const double r = m.fk[j] * m.zr[j], i = m.fk[j] * m.zi[j];
+                    level += r * r + i * i;
+                });
+            });
+            if (victim < 0 || (released && ! victimReleased) || (released == victimReleased && level < victimLevel))
+            {
+                victim = (int) k;
+                victimReleased = released;
+                victimLevel = level;
+            }
+        }
+        if (playing < maxKeys_ || victim < 0)
+            return;
+        keyState[(size_t) victim].fadeOut = std::max (1, (int) (kFadeOutMs * 0.001 * sampleRate));
+        ++fadingKeys_;
+    }
+}
+
+void ModalPiano::runFadeOuts()
+{
+    bool finished = false;
+    for (size_t k = 0; k < keyState.size(); ++k)
+    {
+        auto& ks = keyState[k];
+        if (ks.fadeOut <= 0)
+            continue;
+        // A linear fade: each sample scales the motion by the ratio of two neighbouring points of the ramp
+        const float gain = float (ks.fadeOut - 1) / float (ks.fadeOut);
+        if (--ks.fadeOut > 0)
+        {
+            forEachString (ks, [&] (String& s)
+            {
+                forModes (s, s.count, [&] (size_t j) { m.zr[j] *= gain; m.zi[j] *= gain; });
+                for (int j = s.longFirst; j < s.longFirst + s.longCount; ++j)
+                {
+                    lm.zr[(size_t) j] *= gain;
+                    lm.zi[(size_t) j] *= gain;
+                }
+            });
+            continue;
+        }
+        // At rest. An undamped string goes on listening to the bridge, like that of any key that was not struck
+        ks.hammer.active = false;
+        forEachString (ks, [&] (String& s) { setActivity (s, Activity::Off); });
+        updateDamping ((int) k);
+        --fadingKeys_;
+        finished = true;
+    }
+    if (finished)
+        checkActivity();
+}
+// TW: end
+
 void ModalPiano::strike (int midiNote, double hammerVelocity)
 {
     // TW: begin — board-silent early-out reset
@@ -1258,6 +1388,14 @@ void ModalPiano::strike (int midiNote, double hammerVelocity)
         return;
 
     auto& ks = keyState[(size_t) k];
+    // TW: begin — voice limit
+    makeRoom (k);
+    if (ks.fadeOut > 0) // struck again while fading out: it sounds on from where the fade got to
+    {
+        ks.fadeOut = 0;
+        --fadingKeys_;
+    }
+    // TW: end
     // Repetition. A grand's double escapement lets a key be struck again before it has risen
     // all the way, but from a partly lifted key the hammer has less travel to gather speed.
     // Fully lifted after about 90 ms.
@@ -2215,6 +2353,11 @@ void ModalPiano::process (float* left, float* right, int numSamples)
 
         left[n] = (float) (dcLeft * outputGain);
         right[n] = (float) (dcRight * outputGain);
+
+        // TW: begin — voice limit
+        if (fadingKeys_ > 0)
+            runFadeOuts();
+        // TW: end
 
         if (++activityCounter >= 256)
         {

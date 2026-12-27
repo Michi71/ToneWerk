@@ -64,6 +64,7 @@ void PianoInstrument::prepare (double sampleRate, int maxBlockSize)
     scratch.assign ((size_t) std::max (1, maxBlockSize), 0.0f);
     keyHeld.fill (false);
     activeStrings = 0;
+    soundingKeys_ = 0; // TW: voice limit
 }
 
 void PianoInstrument::reset()
@@ -71,6 +72,10 @@ void PianoInstrument::reset()
     piano->reset();
     keyHeld.fill (false);
 }
+
+// TW: begin — voice limit
+void PianoInstrument::setMaxKeys (int count) { piano->setMaxKeys (count); }
+// TW: end
 
 double PianoInstrument::hammerVelocityFor (int velocity) const
 {
@@ -196,6 +201,7 @@ void PianoInstrument::process (float* const* outputs, int numChannels, int numSa
         std::fill (outputs[ch], outputs[ch] + numSamples, 0.0f);
 
     activeStrings.store (piano->activeStringCount(), std::memory_order_relaxed);
+    soundingKeys_.store (piano->soundingKeyCount(), std::memory_order_relaxed); // TW: voice limit
 }
 
 } // namespace openpiano

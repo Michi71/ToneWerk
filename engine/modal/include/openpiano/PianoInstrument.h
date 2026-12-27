@@ -66,6 +66,14 @@ public:
     // Far-end agraffe coupling (0 = disabled, skips frame coupling computation).
     void setFarEnd (double amount) { farEnd = amount; }
 
+    // TW: begin — voice limit
+    // The most keys that sound at once, 0 = no limit: over it a new key makes the quietest one fade out
+    // in 25 ms, with the sustain pedal down too. Audio thread, or before prepare().
+    void setMaxKeys (int count);
+    // The keys sounding after the last process(), including those fading out
+    int soundingKeyCount() const { return soundingKeys_.load (std::memory_order_relaxed); }
+    // TW: end
+
     // Lifts a key's dampers without striking (a key pressed too gently to sound)
     void holdKeySilently (int midiNote);
 
@@ -100,6 +108,7 @@ private:
     PianoControls controls;
     std::array<bool, 128> keyHeld {};
     std::atomic<int> activeStrings { 0 };
+    std::atomic<int> soundingKeys_ { 0 }; // TW: voice limit
 
     // Age changes the piano's build (tuning, strings, board), so it is applied by rebuilding
     // the model once the knob has rested for a moment

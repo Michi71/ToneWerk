@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
+#include "helpers/allocation_counter.h"
 #include "helpers/test_helpers.h"
 
 #include <InstrumentVoice.h>
@@ -933,7 +934,7 @@ TEST_CASE ("CPU load per instrument", "[.cpu]")
 // have faded (20-30 ms); without a limit all of them ring
 TEST_CASE ("The polyphony limit holds for every engine", "[audio][polyphony]")
 {
-    for (const char* id : { "mark1", "wurli", "salamander" })
+    for (const char* id : { "mark1", "wurli", "salamander", "concert-grand" })
         for (const int limit : { 0, 8 })
         {
             INFO (id << " limit " << limit);
@@ -959,6 +960,128 @@ TEST_CASE ("The polyphony limit holds for every engine", "[audio][polyphony]")
             else
                 CHECK (voice.activeKeys() == 24);
         }
+}
+
+namespace
+{
+    // a voice of the modal piano with the sustain pedal down
+    std::unique_ptr<tw::InstrumentVoice> pedalledModalVoice (int limit)
+    {
+        tw::VoiceConfig config;
+        config.instrument = tw::instrumentIndex ("concert-grand");
+        REQUIRE (config.instrument >= 0);
+        config.maxVoices = limit;
+        auto voice = std::make_unique<tw::InstrumentVoice> (config);
+        voice->prepare (48000.0, 512);
+        voice->controller (64, 127);
+        return voice;
+    }
+
+    // renders the blocks and gives the RMS of both channels
+    double renderRms (tw::InstrumentVoice& voice, int blocks)
+    {
+        std::vector<float> l (512), r (512);
+        double sum = 0;
+        for (int b = 0; b < blocks; ++b)
+        {
+            voice.render (l.data(), r.data(), 512);
+            for (size_t i = 0; i < l.size(); ++i)
+                sum += double (l[i]) * l[i] + double (r[i]) * r[i];
+        }
+        return std::sqrt (sum / (2.0 * 512.0 * blocks));
+    }
+}
+
+// keys that were let go and ring on the pedal count too, and the one that gives up falls silent although the pedal is down
+TEST_CASE ("The modal piano's voice limit holds for keys ringing on the pedal", "[audio][polyphony][modal]")
+{
+    auto voice = pedalledModalVoice (8);
+    for (int k = 0; k < 24; ++k)
+    {
+        voice->noteOn (36 + 2 * k, 100);
+        renderRms (*voice, 5);
+        voice->noteOff (36 + 2 * k);
+        renderRms (*voice, 5); // about 107 ms since the strike: the fade-out of 25 ms is over
+        INFO ("key " << k);
+        CHECK (voice->activeKeys() == std::min (k + 1, 8));
+    }
+
+    // a bass note, then a very soft high one: with a limit of one key the bass fades out. Held without the pedal hardly
+    // anything is left of it; on the pedal the other strings, all undamped, keep the resonance they took up from it.
+    for (const bool pedal : { false, true })
+    {
+        double rms[2] {};
+        for (const int limit : { 0, 1 })
+        {
+            auto v = pedalledModalVoice (limit);
+            if (!pedal)
+                v->controller (64, 0);
+            v->noteOn (36, 110);
+            renderRms (*v, 40);
+            if (pedal)
+                v->noteOff (36);
+            v->noteOn (96, 1);
+            renderRms (*v, 30);
+            rms[limit] = renderRms (*v, 20);
+            CHECK (v->activeKeys() == (limit == 0 ? 2 : 1));
+        }
+        INFO ("pedal " << pedal << ": without a limit " << rms[0] << ", with a limit of one key " << rms[1]);
+        CHECK (rms[1] < (pedal ? 0.5 : 0.1) * rms[0]);
+    }
+}
+
+// some sequencers and merged tracks send a second note-on without a note-off: the key is struck again and stays one key
+TEST_CASE ("The modal piano strikes a held key again", "[audio][polyphony][modal]")
+{
+    for (const int limit : { 0, 8 })
+    {
+        INFO ("limit " << limit);
+        auto voice = pedalledModalVoice (limit);
+        voice->noteOn (60, 100);
+        renderRms (*voice, 190); // two seconds
+        const double before = renderRms (*voice, 10);
+        voice->noteOn (60, 100);
+        const double after = renderRms (*voice, 10);
+        CHECK (after > 1.5 * before);
+        for (int k = 0; k < 300; ++k)
+        {
+            voice->noteOn (60, 100);
+            if (k % 10 == 0)
+                renderRms (*voice, 1);
+        }
+        renderRms (*voice, 10);
+        CHECK (voice->activeKeys() == 1);
+        CHECK_FALSE (voice->failed());
+    }
+}
+
+// strikes, steals, the pedals and All Notes Off run on the audio thread
+TEST_CASE ("The modal piano allocates nothing while it plays", "[audio][modal][realtime]")
+{
+    auto voice = pedalledModalVoice (16);
+    std::vector<float> l (512), r (512);
+    const auto play = [&]
+    {
+        for (int k = 0; k < 88; ++k)
+        {
+            voice->noteOn (21 + k, 110);
+            if (k % 4 == 0)
+                voice->render (l.data(), r.data(), 512);
+            voice->noteOff (21 + k);
+        }
+        voice->controller (66, 127);
+        voice->controller (64, 60);
+        voice->render (l.data(), r.data(), 512);
+        voice->controller (66, 0);
+        voice->controller (64, 127);
+    };
+    test::AllocationCounter counter;
+    play();
+    voice->allNotesOff();
+    voice->render (l.data(), r.data(), 512);
+    play();
+    const int allocations = counter.count();
+    CHECK (allocations == 0);
 }
 
 TEST_CASE ("The polyphony choices map to voice limits", "[parameters][polyphony]")

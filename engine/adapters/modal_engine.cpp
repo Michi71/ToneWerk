@@ -88,7 +88,6 @@ namespace
                      Setup::Quality quality, const Setup& setup)
             : controls_ (controls),
               trim_ (static_cast<float> (std::pow (10.0, trimDb / 20.0))),
-              maxVoices_ (maxVoices),
               quality_ (quality)
         {
             quality_custom_.boardFTop    = setup.customBoardFTop;
@@ -99,6 +98,7 @@ namespace
             quality_custom_.oversampling = setup.customOversampling;
             quality_custom_.farEnd       = setup.customFarEnd;
             instrument_.setControls (controls_);
+            instrument_.setMaxKeys (maxVoices);
         }
 
         // Cap at 48 kHz: board modes are capped at 5 kHz and strings at 16 kHz, so there
@@ -122,49 +122,15 @@ namespace
             scratch_.resize (size_t (frames));
         }
 
-        void noteOn (int note, int velocity) override
-        {
-            // Don't add the same note twice (e.g. repeated noteOn while sustain is held)
-            for (int i = 0; i < heldCount_; ++i)
-                if (heldNotes_[i] == note) return;
-
-            // Steal the oldest sounding note when at the polyphony limit.
-            // This applies even with sustain held — that is when voices pile up most.
-            if (maxVoices_ > 0 && heldCount_ >= maxVoices_)
-            {
-                const int oldest = heldNotes_[0];
-                std::copy (heldNotes_.begin() + 1, heldNotes_.begin() + heldCount_, heldNotes_.begin());
-                --heldCount_;
-                instrument_.noteOff (oldest, 64);
-            }
-
-            if (heldCount_ < int (heldNotes_.size()))
-                heldNotes_[heldCount_++] = note;
-            instrument_.noteOn (note, velocity);
-        }
-
-        void noteOff (int note, int releaseVelocity = 64) override
-        {
-            for (int i = 0; i < heldCount_; ++i)
-            {
-                if (heldNotes_[i] == note)
-                {
-                    std::copy (heldNotes_.begin() + i + 1, heldNotes_.begin() + heldCount_, heldNotes_.begin() + i);
-                    --heldCount_;
-                    break;
-                }
-            }
-            instrument_.noteOff (note, releaseVelocity);
-        }
+        // the voice limit is the engine's own (setMaxKeys): a note-off could not end a note that rings on the pedal
+        void noteOn (int note, int velocity) override { instrument_.noteOn (note, velocity); }
+        void noteOff (int note, int releaseVelocity = 64) override { instrument_.noteOff (note, releaseVelocity); }
 
         void controller (int cc, int value) override
         {
             // CC64 sustain (continuous half-pedal), CC66 sostenuto, CC67 soft pedal
             if (cc == 64)
-            {
-                sustainDown_ = (value >= 64);
                 instrument_.setSustainLevel (value / 127.0f);
-            }
             else if (cc == 66)
                 instrument_.setSostenuto (value >= 64);
             else if (cc == 67)
@@ -173,8 +139,6 @@ namespace
 
         void allNotesOff() override
         {
-            heldCount_ = 0;
-            sustainDown_ = false;
             instrument_.reset();
         }
 
@@ -209,7 +173,7 @@ namespace
             std::copy (scratch_.data(), scratch_.data() + n, right);
         }
 
-        int activeKeys() const override    { return instrument_.activeVoiceCount(); }
+        int activeKeys() const override    { return instrument_.soundingKeyCount(); }
         int lowestKey() const override     { return instrument_.lowestNote(); }
         int highestKey() const override    { return instrument_.highestNote(); }
 
@@ -275,7 +239,6 @@ namespace
         openpiano::PianoInstrument instrument_;
         openpiano::PianoControls    controls_;
         float                       trim_;
-        int                         maxVoices_;
         Setup::Quality              quality_;
         struct CustomQuality {
             double boardFTop    = 3000.0;
@@ -286,11 +249,6 @@ namespace
             int    oversampling  = 8;
             double farEnd       = 1.0;
         } quality_custom_;
-        // Fixed-size ring for polyphony bookkeeping — no audio-thread allocation.
-        // 128 covers the full MIDI range; maxVoices_ is always <= that.
-        std::array<int, 128>        heldNotes_;
-        int                         heldCount_ = 0;
-        bool                        sustainDown_ = false;
         std::vector<float>          scratch_;   // right-channel buffer for stereo render
     };
 } // namespace

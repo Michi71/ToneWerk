@@ -114,6 +114,14 @@ public:
     void setActionNoise (double level) { settings.actionNoise = level; }
     void setRoom (double amount) { room = (float) std::clamp (amount, 0.0, 1.0); }
 
+    // TW: begin — voice limit
+    // The most keys that sound at once, 0 = no limit. Over it a strike makes the quietest key fade
+    // out within kFadeOutMs, whatever the pedals do. Kept across prepare() and reset().
+    void setMaxKeys (int count) { maxKeys_ = std::max (0, count); }
+    // The keys sounding now, including those fading out
+    int soundingKeyCount() const;
+    // TW: end
+
     // Adds nothing: overwrites left and right
     void process (float* left, float* right, int numSamples);
 
@@ -186,6 +194,7 @@ private:
         float releaseSpeed = 0.5f;   // how fast the key was let go, 0..1
         bool down = false;
         bool sostenuto = false;      // damper held up by the sostenuto pedal
+        int fadeOut = 0;             // TW: samples left of the fade-out for the voice limit, 0 = none
         Hammer hammer;
     };
 
@@ -202,6 +211,14 @@ private:
     double runLongitudinal (const String& s);
     void checkActivity();
     void applyTension();
+    // TW: begin — voice limit
+    static constexpr double kFadeOutMs = 25.0;
+    int maxKeys_ = 0;
+    int fadingKeys_ = 0;                 // keys with a running fade-out
+    bool isSounding (const KeyState& ks) const;
+    void makeRoom (int keyIndex);        // before a strike: fades keys out until it fits the limit
+    void runFadeOuts();                  // one sample
+    // TW: end
     int tensionCounter = 0;
     long long sampleClock = 0;
     std::vector<double> tuneFactor;
@@ -404,6 +421,7 @@ private:
     // and move those ends back, coupling the strings a second way.
     struct Frame { std::vector<float> wr, wi, qr, qi, hr, hi, omega, sigma, rad, phi; std::array<double, kZones> accel {}, lastVel {}, force {}; double knock = 0, knockDecay = 0; } frame;
     void buildFrame();
+    void clearBodyAndFrame(); // TW: brings both to rest without building them again (real time)
     double radScale = 1.0;   // output units of the body model's radiation (set in buildSoundboard)
     void runFrame (double& left, double& right);
 
