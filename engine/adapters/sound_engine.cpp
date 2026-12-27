@@ -14,6 +14,8 @@ std::unique_ptr<SoundEngine> createEngine (Family family, const Setup& setup, st
             return createReedsEngine (setup, error);
         case Family::Hybrid:
             return createHybridEngine (setup, error);
+        case Family::Modal:
+            return createModalEngine (setup, error);
     }
     return nullptr;
 }
@@ -28,12 +30,15 @@ int presetCount (Family family)
             return reedsPresetCount();
         case Family::Hybrid:
             return hybridPresetCount();
+        case Family::Modal:
+            return 5; // concert-grand, soft-felt, bright-hammers, gentle-touch, quick-dampers
     }
     return 0;
 }
 
 std::string presetId (Family family, int index)
 {
+    static const char* kModalPresets[] = { "concert-grand", "soft-felt", "bright-hammers", "gentle-touch", "quick-dampers" };
     switch (family)
     {
         case Family::Tines:
@@ -42,6 +47,10 @@ std::string presetId (Family family, int index)
             return reedsPresetId (index);
         case Family::Hybrid:
             return hybridPresetId (index);
+        case Family::Modal:
+            if (index >= 0 && index < 5)
+                return kModalPresets[index];
+            return {};
     }
     return {};
 }

@@ -25,7 +25,7 @@ namespace
                 engine_.setSampleRate (rate);
         }
         void noteOn (int note, int velocity) override { engine_.noteOn (note, velocity); }
-        void noteOff (int note) override { engine_.noteOff (note); }
+        void noteOff (int note, int releaseVelocity = 64) override { engine_.noteOff (note); }
         void controller (int cc, int value) override { engine_.processMidiController (cc, value); }
         void allNotesOff() override { engine_.allNotesOff(); }
         void process (float* out, int frames) override { engine_.process (out, frames); }

@@ -128,6 +128,14 @@ private:
                        *pickupOffset_ = nullptr, *tonebarDetune_ = nullptr, *damperRelease_ = nullptr;
     std::atomic<float>* humanizeAmount_ = nullptr;
     std::atomic<float>* polyphony_ = nullptr;
+    std::atomic<float>* quality_ = nullptr;
+    std::atomic<float>* customBoardFTop_ = nullptr;
+    std::atomic<float>* customStringFMax_ = nullptr;
+    std::atomic<float>* customHorizontal_ = nullptr;
+    std::atomic<float>* customLongitudinal_ = nullptr;
+    std::atomic<float>* customDuplex_ = nullptr;
+    std::atomic<float>* customOversampling_ = nullptr;
+    std::atomic<float>* customFarEnd_ = nullptr;
     std::atomic<float>* velocityCurve_ = nullptr;
     std::atomic<float>*transpose_ = nullptr, *tune_ = nullptr;
     struct FxParams
@@ -145,8 +153,8 @@ private:
     std::atomic<tw::InstrumentVoice*> pending_ { nullptr };
     std::atomic<tw::InstrumentVoice*> retired_ { nullptr };
     std::atomic<double> hostRate_ { 48000.0 };
-    std::atomic<bool> rebuild_ { false };
-    std::atomic<int64_t> readyGeneration_ { -1 };
+    int hostBlock_ { 512 }; // last samplesPerBlock from prepareToPlay; used to size engine scratch buffers
+    std::atomic<bool> rebuild_ { false };    std::atomic<int64_t> readyGeneration_ { -1 };
     std::atomic<float> meterLeft_ { 0.0f }, meterRight_ { 0.0f }, meterLimiter_ { 1.0f }; // audio -> message thread
 
     // loader thread only (read under the lock or atomically)

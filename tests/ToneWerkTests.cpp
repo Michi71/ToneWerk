@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
+#include "helpers/allocation_counter.h"
 #include "helpers/test_helpers.h"
 
 #include <InstrumentVoice.h>
@@ -93,7 +94,7 @@ TEST_CASE ("The instruments are the presets of the three engines", "[parameters]
     CHECK (tw::instrumentNames().size() == instrumentCount());
     // every preset of every engine is an instrument, and every instrument a preset of its engine
     int presets = 0;
-    for (const auto family : { Family::Tines, Family::Reeds, Family::Hybrid })
+    for (const auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
         for (int k = 0; k < tw::engines::presetCount (family); ++k, ++presets)
         {
             const auto id = tw::engines::presetId (family, k);
@@ -933,7 +934,7 @@ TEST_CASE ("CPU load per instrument", "[.cpu]")
 // have faded (20-30 ms); without a limit all of them ring
 TEST_CASE ("The polyphony limit holds for every engine", "[audio][polyphony]")
 {
-    for (const char* id : { "mark1", "wurli", "salamander" })
+    for (const char* id : { "mark1", "wurli", "salamander", "concert-grand" })
         for (const int limit : { 0, 8 })
         {
             INFO (id << " limit " << limit);
@@ -959,6 +960,196 @@ TEST_CASE ("The polyphony limit holds for every engine", "[audio][polyphony]")
             else
                 CHECK (voice.activeKeys() == 24);
         }
+}
+
+namespace
+{
+    // a voice of the modal piano with the sustain pedal down
+    std::unique_ptr<tw::InstrumentVoice> pedalledModalVoice (int limit)
+    {
+        tw::VoiceConfig config;
+        config.instrument = tw::instrumentIndex ("concert-grand");
+        REQUIRE (config.instrument >= 0);
+        config.maxVoices = limit;
+        auto voice = std::make_unique<tw::InstrumentVoice> (config);
+        voice->prepare (48000.0, 512);
+        voice->controller (64, 127);
+        return voice;
+    }
+
+    // renders the blocks and gives the RMS of both channels
+    double renderRms (tw::InstrumentVoice& voice, int blocks)
+    {
+        std::vector<float> l (512), r (512);
+        double sum = 0;
+        for (int b = 0; b < blocks; ++b)
+        {
+            voice.render (l.data(), r.data(), 512);
+            for (size_t i = 0; i < l.size(); ++i)
+                sum += double (l[i]) * l[i] + double (r[i]) * r[i];
+        }
+        return std::sqrt (sum / (2.0 * 512.0 * blocks));
+    }
+}
+
+// keys that were let go and ring on the pedal count too, and the one that gives up falls silent although the pedal is down
+TEST_CASE ("The modal piano's voice limit holds for keys ringing on the pedal", "[audio][polyphony][modal]")
+{
+    auto voice = pedalledModalVoice (8);
+    for (int k = 0; k < 24; ++k)
+    {
+        voice->noteOn (36 + 2 * k, 100);
+        renderRms (*voice, 5);
+        voice->noteOff (36 + 2 * k);
+        renderRms (*voice, 5); // about 107 ms since the strike: the fade-out of 25 ms is over
+        INFO ("key " << k);
+        CHECK (voice->activeKeys() == std::min (k + 1, 8));
+    }
+
+    // a bass note, then a very soft high one: with a limit of one key the bass fades out. Held without the pedal hardly
+    // anything is left of it; on the pedal the other strings, all undamped, keep the resonance they took up from it.
+    for (const bool pedal : { false, true })
+    {
+        double rms[2] {};
+        for (const int limit : { 0, 1 })
+        {
+            auto v = pedalledModalVoice (limit);
+            if (!pedal)
+                v->controller (64, 0);
+            v->noteOn (36, 110);
+            renderRms (*v, 40);
+            if (pedal)
+                v->noteOff (36);
+            v->noteOn (96, 1);
+            renderRms (*v, 30);
+            rms[limit] = renderRms (*v, 20);
+            CHECK (v->activeKeys() == (limit == 0 ? 2 : 1));
+        }
+        INFO ("pedal " << pedal << ": without a limit " << rms[0] << ", with a limit of one key " << rms[1]);
+        CHECK (rms[1] < (pedal ? 0.5 : 0.1) * rms[0]);
+    }
+}
+
+// some sequencers and merged tracks send a second note-on without a note-off: the key is struck again and stays one key
+TEST_CASE ("The modal piano strikes a held key again", "[audio][polyphony][modal]")
+{
+    for (const int limit : { 0, 8 })
+    {
+        INFO ("limit " << limit);
+        auto voice = pedalledModalVoice (limit);
+        voice->noteOn (60, 100);
+        renderRms (*voice, 190); // two seconds
+        const double before = renderRms (*voice, 10);
+        voice->noteOn (60, 100);
+        const double after = renderRms (*voice, 10);
+        CHECK (after > 1.5 * before);
+        for (int k = 0; k < 300; ++k)
+        {
+            voice->noteOn (60, 100);
+            if (k % 10 == 0)
+                renderRms (*voice, 1);
+        }
+        renderRms (*voice, 10);
+        CHECK (voice->activeKeys() == 1);
+        CHECK_FALSE (voice->failed());
+    }
+}
+
+// strikes, steals, the pedals and All Notes Off run on the audio thread
+TEST_CASE ("The modal piano allocates nothing while it plays", "[audio][modal][realtime]")
+{
+    auto voice = pedalledModalVoice (16);
+    std::vector<float> l (512), r (512);
+    const auto play = [&]
+    {
+        for (int k = 0; k < 88; ++k)
+        {
+            voice->noteOn (21 + k, 110);
+            if (k % 4 == 0)
+                voice->render (l.data(), r.data(), 512);
+            voice->noteOff (21 + k);
+        }
+        voice->controller (66, 127);
+        voice->controller (64, 60);
+        voice->render (l.data(), r.data(), 512);
+        voice->controller (66, 0);
+        voice->controller (64, 127);
+    };
+    test::AllocationCounter counter;
+    play();
+    voice->allNotesOff();
+    voice->render (l.data(), r.data(), 512);
+    play();
+    const int allocations = counter.count();
+    CHECK (allocations == 0);
+}
+
+// no key stands out of its neighbours (engine/modal/src/piano/KeyLevels.h): the loudness of the first half second, K-weighted
+// (ITU-R BS.1770), against the median of the six keys on each side. Without the correction: rms 3 dB, the worst key 8 dB.
+TEST_CASE ("The modal piano's keys are even", "[audio][modal]")
+{
+    struct Biquad
+    {
+        double b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        double operator() (double x)
+        {
+            const double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x;
+            y2 = y1;
+            y1 = y;
+            return y;
+        }
+    };
+    tw::VoiceConfig config;
+    config.instrument = tw::instrumentIndex ("concert-grand");
+    REQUIRE (config.instrument >= 0);
+    tw::InstrumentVoice voice (config);
+    voice.prepare (48000.0, 512);
+
+    constexpr int first = 24, last = 99; // C1 to D sharp 7: above, a key's level depends on the quality
+    std::vector<double> level;
+    std::vector<float> l (512), r (512);
+    for (int note = first; note <= last; ++note)
+    {
+        voice.allNotesOff();
+        voice.noteOn (note, 100);
+        double energy = 0;
+        Biquad shelf[2], highpass[2];
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            shelf[ch] = { 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585 };
+            highpass[ch] = { 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };
+        }
+        for (int b = 0; b < 47; ++b)
+        {
+            voice.render (l.data(), r.data(), 512);
+            for (size_t i = 0; i < l.size(); ++i)
+            {
+                const double yl = highpass[0](shelf[0](double (l[i]))), yr = highpass[1](shelf[1](double (r[i])));
+                energy += yl * yl + yr * yr;
+            }
+        }
+        level.push_back (10.0 * std::log10 (energy + 1e-15));
+    }
+
+    double sum = 0;
+    const int keys = int (level.size());
+    for (int k = 0; k < keys; ++k)
+    {
+        std::vector<double> around;
+        for (int j = std::max (0, k - 6); j <= std::min (keys - 1, k + 6); ++j)
+            if (j != k)
+                around.push_back (level[size_t (j)]);
+        std::sort (around.begin(), around.end());
+        const double deviation = level[size_t (k)] - around[around.size() / 2];
+        INFO ("note " << first + k << ": " << deviation << " dB against its neighbours");
+        CHECK (std::abs (deviation) < 4.0);
+        sum += deviation * deviation;
+    }
+    const double rms = std::sqrt (sum / keys);
+    INFO ("rms " << rms << " dB");
+    CHECK (rms < 1.2);
 }
 
 TEST_CASE ("The polyphony choices map to voice limits", "[parameters][polyphony]")
@@ -1167,8 +1358,16 @@ TEST_CASE ("The plugin reports one latency and every voice has it", "[audio][lat
     }
 
     // the padding is a plain delay: a hybrid voice (it repeats a strike bit for bit) with and without it
+    // Find the last hybrid instrument
     tw::VoiceConfig config;
-    config.instrument = instrumentCount() - 1;
+    {
+        int hybridIdx = -1;
+        for (int i = 0; i < instrumentCount(); ++i)
+            if (tw::instrument (i).family == tw::engines::Family::Hybrid)
+                hybridIdx = i;
+        REQUIRE (hybridIdx >= 0);
+        config.instrument = hybridIdx;
+    }
     tw::InstrumentVoice plain (config), padded (config);
     plain.prepare (48000.0, 512);
     padded.prepare (48000.0, 512, 28);

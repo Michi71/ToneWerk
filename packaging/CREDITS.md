@@ -7,6 +7,9 @@ ToneWerk is free software under the GNU General Public License, version 3 or lat
 The editor's background picture (`assets/background.jpg`) was generated with Nano Banana 2.1 in Figma.
 The editor's font is [Inter](https://github.com/rsms/inter) by Rasmus Andersson (SIL Open Font License 1.1, `assets/fonts/OFL.txt`).
 
+The modal piano engine is based on [OpenPiano](https://github.com/jackhenrymillar-collab/OpenPianofull) by Michele Perrone and contributors
+(GNU Affero General Public License v3 or later). ToneWerk uses the OpenPianofull fork.
+
 The Wurlitzer's pickup uses the capacitance tables of [openwurli](https://github.com/hal0zer0/openwurli) (GPL-3.0-or-later).
 
 The Rhodes, Wurlitzer and Pianet are physical models and contain no recordings. The hybrid voices start from banks built from

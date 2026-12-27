@@ -4,9 +4,10 @@
 //
 // The Rhodes engine, the reed engine (Wurlitzer, Pianet) and the hybrid engine all call their engine pmp::Engine.
 // Each is built as its own library with the namespace renamed (pmp_tines, pmp_reeds, pmp_hybrid), and the plugin reaches
-// them only through this header, which names none of them. All three render mono.
+// them only through this header, which names none of them. Physical model engines render mono; the modal engine is stereo.
 #pragma once
 
+#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -16,7 +17,8 @@ enum class Family
 {
     Tines,    // the Rhodes engine: physical models of the Rhodes
     Reeds,    // the reed engine: physical models of the reed pianos
-    Hybrid    // the hybrid engine: a sampled attack that crossfades into computed modes
+    Hybrid,   // the hybrid engine: a sampled attack that crossfades into computed modes
+    Modal     // the OpenPiano modal synthesis engine: full physical piano model
 };
 
 // The voicing controls on top of the calibrated preset; all 0 is the preset as calibrated. The physical models take the
@@ -43,6 +45,23 @@ struct Setup
     double trimDb = 0.0;   // level on top of the preset
     bool strikeScatter = false; // the engine's own scatter of the hammer speed (off: the plugin's Humanize does it)
     int maxVoices = 0;     // polyphony limit (0: every key); over it the quietest voice fades out in 20-30 ms
+
+    // Modal engine quality: trades CPU for physical accuracy.
+    // Economy: board 1.2 kHz / strings 4 kHz, no horizontal/longitudinal/duplex — Pi 4 at high polyphony
+    // Low:    board 2 kHz / strings 6 kHz  — Pi 4 / light CPU
+    // Medium: board 3 kHz / strings 8 kHz  — Pi 5 default
+    // High:   board 5 kHz / strings 16 kHz — desktop / fast laptop (matches Nocturne)
+    enum class Quality { VeryLow, Low, Medium, High, Custom };
+    Quality quality = Quality::Medium;
+
+    // Custom quality parameters — only used when quality == Custom
+    double customBoardFTop    = 3000.0;
+    double customStringFMax   = 8000.0;
+    bool   customHorizontal   = true;
+    bool   customLongitudinal = true;
+    bool   customDuplex       = true;
+    int    customOversampling  = 8;
+    double customFarEnd       = 1.0;
 };
 
 class SoundEngine
@@ -55,13 +74,24 @@ public:
     virtual double rateFor (double hostRate) const = 0;
     // prepares the engine for a rate (rateFor); not real-time safe
     virtual void prepare (double rate) = 0;
+    // prepares with a known maximum block size; default calls prepare(rate). Override for engines
+    // where block size affects internal scratch allocation (e.g. ModalEngine / PianoInstrument).
+    virtual void prepare (double rate, int maxFrames) { prepare (rate); }
 
     // real time
     virtual void noteOn (int note, int velocity) = 0;
-    virtual void noteOff (int note) = 0;
+    virtual void noteOff (int note, int releaseVelocity = 64) = 0;
     virtual void controller (int cc, int value) = 0;
     virtual void allNotesOff() = 0;
     virtual void process (float* out, int frames) = 0; // mono, overwritten, at the prepared rate
+
+    // stereo engines override this; default copies mono output to both channels
+    virtual bool isStereo() const { return false; }
+    virtual void processStereo (float* left, float* right, int frames)
+    {
+        process (left, frames);
+        std::copy (left, left + frames, right);
+    }
 
     // the keys sounding now, incl. those fading out after a steal (tests, a meter)
     virtual int activeKeys() const = 0;

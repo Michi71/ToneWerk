@@ -18,4 +18,7 @@ std::string reedsPresetId (int index);
 std::unique_ptr<SoundEngine> createHybridEngine (const Setup& setup, std::string* error);
 int hybridPresetCount();
 std::string hybridPresetId (int index);
+
+
+std::unique_ptr<SoundEngine> createModalEngine (const Setup& setup, std::string* error);
 } // namespace tw::engines

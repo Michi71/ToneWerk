@@ -6,7 +6,7 @@
 #include "PluginEditor.h"
 #include "VelocityCurve.h"
 
-#include <core/dsp.h>
+#include <families.h>
 
 namespace ids = tw::ids;
 
@@ -37,6 +37,14 @@ PluginProcessor::PluginProcessor()
     damperRelease_ = raw (ids::damperRelease);
     humanizeAmount_ = raw (ids::humanize);
     polyphony_ = raw (ids::polyphony);
+    quality_ = raw (ids::quality);
+    customBoardFTop_    = raw (ids::customBoardFTop);
+    customStringFMax_   = raw (ids::customStringFMax);
+    customHorizontal_   = raw (ids::customHorizontal);
+    customLongitudinal_ = raw (ids::customLongitudinal);
+    customDuplex_       = raw (ids::customDuplex);
+    customOversampling_ = raw (ids::customOversampling);
+    customFarEnd_       = raw (ids::customFarEnd);
     velocityCurve_ = raw (ids::velocityCurve);
     transpose_ = raw (ids::transpose);
     tune_ = raw (ids::tune);
@@ -77,6 +85,14 @@ tw::VoiceConfig PluginProcessor::wantedConfig() const
     tw::VoiceConfig c;
     c.instrument = int (std::lround (instrument_->load()));
     c.maxVoices = tw::polyphonyVoices (int (std::lround (polyphony_->load())));
+    c.quality = tw::qualityValue (int (std::lround (quality_->load())));
+    c.customBoardFTop    = double (customBoardFTop_->load());
+    c.customStringFMax   = double (customStringFMax_->load());
+    c.customHorizontal   = customHorizontal_->load() > 0.5f;
+    c.customLongitudinal = customLongitudinal_->load() > 0.5f;
+    c.customDuplex       = customDuplex_->load() > 0.5f;
+    c.customOversampling = int (std::lround (customOversampling_->load()));
+    c.customFarEnd       = double (customFarEnd_->load());
     c.tuneCents = tune_->load();
     auto& v = c.voicing;
     v.hardness = hardness_->load();
@@ -107,7 +123,7 @@ void PluginProcessor::build (const tw::VoiceConfig& config)
 {
     auto voice = std::make_unique<tw::InstrumentVoice> (config);
     const double rate = hostRate_.load();
-    voice->prepare (rate, kChunk, tw::InstrumentVoice::latencyFor (rate));
+    voice->prepare (rate, juce::jmax (kChunk, hostBlock_), tw::InstrumentVoice::latencyFor (rate));
     {
         const juce::ScopedLock sl (statusLock_);
         status_ = voice->status();
@@ -161,9 +177,10 @@ juce::String PluginProcessor::instrumentStatus() const
 
 // --- audio thread -------------------------------------------------------------------------------------------------------
 
-void PluginProcessor::prepareToPlay (double sampleRate, int)
+void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     hostRate_.store (sampleRate);
+    hostBlock_ = juce::jmax (1, samplesPerBlock);
     // the same for every instrument and tuning (InstrumentVoice::latencyFor): the host need not be told again on a switch
     setLatencySamples (tw::InstrumentVoice::latencyFor (sampleRate));
     fx_.setDelayTime (4.0);
@@ -182,7 +199,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     ringQuietFrames_ = int64_t (kRingQuietS * sampleRate);
     ringMaxFrames_ = int64_t (kRingMaxS * sampleRate);
     if (active_ && !juce::exactlyEqual (active_->hostRate(), sampleRate))
-        active_->prepare (sampleRate, kChunk, tw::InstrumentVoice::latencyFor (sampleRate));
+        active_->prepare (sampleRate, juce::jmax (kChunk, hostBlock_), tw::InstrumentVoice::latencyFor (sampleRate));
     if (auto* p = pending_.load(); p != nullptr && !juce::exactlyEqual (p->hostRate(), sampleRate))
         rebuild_.store (true); // adoptPending() refuses it, the loader builds one for this rate
 }
@@ -275,11 +292,11 @@ void PluginProcessor::handleMidi (const juce::MidiMessage& m)
             return; // transposed off the MIDI range, or a release without a strike
         key = size_t (k);
     }
-    auto releaseRinging = [&] {
+    auto releaseRinging = [&] (int releaseVelocity = 64) {
         if (ringing == nullptr || !ringKeys_.test (key))
             return false;
         ringKeys_.reset (key);
-        ringing->noteOff (int (key));
+        ringing->noteOff (int (key), releaseVelocity);
         return true;
     };
     if (m.isNoteOn())
@@ -295,8 +312,9 @@ void PluginProcessor::handleMidi (const juce::MidiMessage& m)
     else if (m.isNoteOff())
     {
         held_.reset (key);
-        if (!releaseRinging() && active_ != nullptr)
-            active_->noteOff (int (key));
+        const int releaseVel = m.getVelocity();
+        if (!releaseRinging (releaseVel) && active_ != nullptr)
+            active_->noteOff (int (key), releaseVel);
     }
     else if (m.isAllNotesOff())
     {
@@ -477,32 +495,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 l[i] = 0.5f * (l[i] + r[i]);
     }
 
-    // volume, the limiter, the soft clip as the last safeguard
+    // volume, limiter, soft clip, and peak metering in a single pass
     gain_.setTargetValue (juce::Decibels::decibelsToGain (volume_->load(), -48.0f));
-    for (int i = 0; i < n; ++i)
-    {
-        const float g = gain_.getNextValue();
-        left[i] *= g;
-        if (!mono)
-            right[i] *= g;
-    }
-    limiter_.process (left, mono ? nullptr : right, n);
     float peakLeft = 0.0f, peakRight = 0.0f;
-    for (int i = 0; i < n; ++i)
-    {
-        left[i] = pmp::softClip (left[i]);
-        peakLeft = juce::jmax (peakLeft, std::abs (left[i]));
-        if (!mono)
-        {
-            right[i] = pmp::softClip (right[i]);
-            peakRight = juce::jmax (peakRight, std::abs (right[i]));
-        }
-    }
+    limiter_.processAll (left, mono ? nullptr : right, n, gain_, peakLeft, peakRight);
     // for the meter: the extremes since the editor last took them (it may take them between the load and the store here:
     // then one block's peak shows a moment longer, nothing else)
     meterLeft_.store (juce::jmax (meterLeft_.load (std::memory_order_relaxed), peakLeft), std::memory_order_relaxed);
     meterRight_.store (juce::jmax (meterRight_.load (std::memory_order_relaxed), mono ? peakLeft : peakRight), std::memory_order_relaxed);
     meterLimiter_.store (juce::jmin (meterLimiter_.load (std::memory_order_relaxed), limiter_.takeMinGain()), std::memory_order_relaxed);
+
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
         buffer.clear (ch, 0, n);
 }

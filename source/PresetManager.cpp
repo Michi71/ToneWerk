@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
+// SPDX-FileCopyrightText: 2026 jhordies
 #include "PresetManager.h"
 
 #include "MidiLearn.h"
@@ -162,6 +163,22 @@ namespace
                                                           { ids::compOn, 0 }, { ids::chorusOn, 0 }, { ids::phaserOn, 0 },
                                                           { ids::delayOn, 0 }, { ids::reverbOn, 0 }, { ids::hardness, 60 },
                                                           { ids::pickupGap, 30 }, { ids::pickupOffset, 0.06f } } },
+            // modal piano presets (new ones go at the end)
+            { "Concert Grand", "concert-grand", { { ids::reverbOn, 1 }, { ids::reverbMix, 26 }, { ids::reverbSize, 70 },
+                                                    { ids::reverbDecay, 2.6f }, { ids::reverbDamping, 40 },
+                                                    { ids::reverbPredelay, 25 } } },
+            { "Soft Felt Grand", "soft-felt", { { ids::reverbOn, 1 }, { ids::reverbMix, 18 }, { ids::reverbSize, 45 },
+                                                  { ids::reverbDecay, 1.6f }, { ids::reverbDamping, 55 },
+                                                  { ids::reverbPredelay, 12 } } },
+            { "Bright Hammers", "bright-hammers", { { ids::reverbOn, 1 }, { ids::reverbMix, 22 }, { ids::reverbSize, 55 },
+                                                      { ids::reverbDecay, 2.0f }, { ids::reverbDamping, 35 },
+                                                      { ids::reverbPredelay, 20 } } },
+            { "Gentle Touch Grand", "gentle-touch", { { ids::reverbOn, 1 }, { ids::reverbMix, 20 }, { ids::reverbSize, 50 },
+                                                        { ids::reverbDecay, 1.8f }, { ids::reverbDamping, 50 },
+                                                        { ids::reverbPredelay, 15 } } },
+            { "Quick Dampers", "quick-dampers", { { ids::reverbOn, 1 }, { ids::reverbMix, 16 }, { ids::reverbSize, 38 },
+                                                    { ids::reverbDecay, 1.2f }, { ids::reverbDamping, 60 },
+                                                    { ids::reverbPredelay, 8 } } },
         };
         return presets;
     }
@@ -213,9 +230,17 @@ bool PresetManager::exists (const juce::String& name) const { return fileFor (na
 // between the two presets (the new one's switches with the defaults of everything else, at the old level).
 void PresetManager::apply (const std::function<std::optional<float> (const juce::String&)>& valueOf)
 {
+    // quality and custom quality parameters are host/hardware settings — never reset by presets
+    static const juce::StringArray kPerformanceIds {
+        ids::quality,
+        ids::customBoardFTop, ids::customStringFMax, ids::customHorizontal,
+        ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd
+    };
     for (auto* p : state_.processor.getParameters())
         if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (p))
         {
+            if (kPerformanceIds.contains (r->paramID))
+                continue;
             const auto value = valueOf (r->paramID);
             r->setValueNotifyingHost (value ? r->convertTo0to1 (*value) : r->getDefaultValue());
         }

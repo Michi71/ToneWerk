@@ -18,6 +18,7 @@ function(tonewerk_engine_options target)
   endif()
   if(WIN32)
     target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)   # fopen, getenv
+    target_compile_definitions(${target} PRIVATE _USE_MATH_DEFINES)         # M_PI (OpenPiano)
   endif()
   if(MSVC)
     target_compile_options(${target} PRIVATE /fp:precise /bigobj)
@@ -102,8 +103,28 @@ target_include_directories(hybrid PRIVATE hybrid/src PUBLIC adapters)
 target_compile_definitions(hybrid PRIVATE pmp=pmp_hybrid)
 tonewerk_engine_options(hybrid)
 
+# --- the OpenPiano modal synthesis engine -----------------------------------------------------------------------------------
+add_library(modal STATIC
+  modal/src/piano/ModalPiano.cpp
+  modal/src/piano/StringModel.cpp
+  modal/src/piano/ScaleDesign.cpp
+  modal/src/piano/PianoInstrument.cpp
+  modal/src/ParallelFor.cpp
+  adapters/modal_engine.cpp)
+target_include_directories(modal PRIVATE modal/src modal/include PUBLIC adapters)
+# pmp=pmp_modal renames ToneWerk's pmp namespace only; openpiano's own namespace is unaffected
+target_compile_definitions(modal PRIVATE pmp=pmp_modal)
+tonewerk_engine_options(modal)
+# ModalPiano.cpp is the hot path: its IIR string and board loops vectorise significantly
+# better with relaxed float rules, matching OpenPiano's own build flags for this file.
+# -fno-finite-math-only keeps NaN/Inf checks intact (InstrumentVoice::finite()).
+if(NOT MSVC)
+  set_source_files_properties(modal/src/piano/ModalPiano.cpp PROPERTIES
+    COMPILE_OPTIONS "-O3;-ffast-math;-fno-finite-math-only")
+endif()
+
 # --- the interface the plugin uses -------------------------------------------------------------------------------------------
 add_library(soundengines STATIC adapters/sound_engine.cpp)
 target_include_directories(soundengines PUBLIC adapters)
-target_link_libraries(soundengines PUBLIC tines reeds hybrid)
+target_link_libraries(soundengines PUBLIC tines reeds hybrid modal)
 tonewerk_engine_options(soundengines)

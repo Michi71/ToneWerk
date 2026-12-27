@@ -184,6 +184,7 @@ private:
     bool voicingIsNeutral() const;
     void showInstrument(); // the voicing controls of the instrument's family and its keys
     void showAbout();      // a click on the name: version, licence, credits
+    void showPerformance(); // quality profiles, polyphony, CPU meter toggle
     void openDetails (int module); // the details of an effect in place of the performance row; -1 closes them
     void layoutCanvas();
     void paintCanvas (juce::Graphics&);
@@ -195,8 +196,10 @@ private:
     juce::Image background_; // the picture behind the panels (assets/background.jpg)
 
     // preset bar
-    juce::TextButton about_; // over the name in the preset bar
+    juce::TextButton about_; // over the name; opens About
+    juce::TextButton options_; // ⋯ menu: About + Performance
     juce::Component::SafePointer<juce::CallOutBox> aboutBox_;
+    juce::Component::SafePointer<juce::CallOutBox> performanceBox_;
     juce::TextButton prevPreset_, nextPreset_, savePreset_ { "Save" }, deletePreset_ { "Delete" };
     juce::ComboBox presetBox_;
     std::vector<tw::PresetManager::Entry> presetEntries_;

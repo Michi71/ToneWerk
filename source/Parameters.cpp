@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
+// SPDX-FileCopyrightText: 2026 jhordies
 #include "Parameters.h"
 
 #include <cmath>
@@ -30,8 +31,16 @@ const std::vector<Instrument>& instruments()
         { Family::Reeds, "pianet", "Hohner Pianet T", 0.0f, -0.7f },
         { Family::Hybrid, "clavinet", "Hohner Clavinet D6", 3.0f, -3.4f },
         { Family::Hybrid, "splendid_hybrid", "Splendid Grand Piano", -3.0f, -3.7f },
-        { Family::Hybrid, "salamander", "Salamander Grand Piano", 1.0f, -8.2f },
-        { Family::Hybrid, "upright", "Upright Piano KW", -4.0f, -4.2f },
+        { Family::Hybrid, "salamander",      "Salamander Grand Piano", 1.0f, -8.2f },
+        { Family::Hybrid, "upright",         "Upright Piano KW",    -4.0f, -4.2f },
+        // The modal piano, with its key levels evened out (engine/modal/src/piano/KeyLevels.h): at +4.3 dB the median of C3-C5
+        // at velocity 100 is -23.0 dB (RMS of the first 200 ms), the sampled grands and the upright are at -20.8 ... -21.8 dB.
+        // Two presets are quieter by design. fxLevelDb as above, measured against the other instruments' values.
+        { Family::Modal,  "concert-grand",  "Concert Grand",       4.3f,  -4.2f },
+        { Family::Modal,  "soft-felt",      "Soft Felt Grand",     4.3f,  -4.1f },
+        { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -7.2f },
+        { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -7.2f },
+        { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -4.2f },
     };
     return all;
 }
@@ -77,6 +86,22 @@ int polyphonyVoices (int choice)
     return kPolyphony[juce::jlimit (0, int (std::size (kPolyphony)) - 1, choice)];
 }
 
+const juce::StringArray& qualityChoices()
+{
+    // Indices are frozen (saved in projects): 0=Low, 1=Medium, 2=High, 3=Economy, 4=Custom.
+    static const juce::StringArray choices { "Low", "Medium", "High", "Economy", "Custom" };
+    return choices;
+}
+
+engines::Setup::Quality qualityValue (int choice)
+{
+    if (choice == 0) return engines::Setup::Quality::Low;
+    if (choice == 2) return engines::Setup::Quality::High;
+    if (choice == 3) return engines::Setup::Quality::VeryLow;
+    if (choice == 4) return engines::Setup::Quality::Custom;
+    return engines::Setup::Quality::Medium;
+}
+
 const juce::StringArray& voicingIds (Family family)
 {
     static const juce::StringArray tines { ids::hardness, ids::hammerMass, ids::strikePoint, ids::gauge, ids::pickupGap,
@@ -84,7 +109,9 @@ const juce::StringArray& voicingIds (Family family)
     static const juce::StringArray reeds { ids::hardness, ids::hammerMass, ids::strikePoint, ids::gauge, ids::pickupGap,
         ids::pickupOffset, ids::damperRelease };
     static const juce::StringArray hybrid { ids::hardness, ids::decay, ids::unison, ids::stretch };
-    return family == Family::Tines ? tines : family == Family::Reeds ? reeds : hybrid;
+    static const juce::StringArray modal  {};
+    return family == Family::Tines ? tines : family == Family::Reeds ? reeds
+         : family == Family::Modal  ? modal : hybrid;
 }
 
 const juce::StringArray& allVoicingIds()
@@ -124,6 +151,14 @@ juce::String parameterHelp (const juce::String& id, Family family)
         { ids::humanize, "Strike variation: every note-on's velocity scatters a little, so no two strikes are the same." },
         { ids::velocityCurve, "Bends the velocity: positive values make a light touch play louder, negative ones softer." },
         { ids::polyphony, "The most keys that sound at once, for slower computers. Over the limit the quietest voice fades out." },
+        { ids::quality, "Physical accuracy of the modal piano: higher settings add more string modes and board coupling, at higher CPU cost." },
+        { ids::customBoardFTop,    "Top frequency of the soundboard modes for the Custom quality profile (Hz)." },
+        { ids::customStringFMax,   "Top frequency of the string partials for the Custom quality profile (Hz)." },
+        { ids::customHorizontal,   "Enable horizontal string polarisation in the Custom quality profile." },
+        { ids::customLongitudinal, "Enable longitudinal string modes in the Custom quality profile." },
+        { ids::customDuplex,       "Enable duplex scaling (aliquot strings) in the Custom quality profile." },
+        { ids::customOversampling, "String oversampling factor for the Custom quality profile (integer)." },
+        { ids::customFarEnd,       "Far-end string coupling strength for the Custom quality profile (0 – 1)." },
         { ids::transpose, "Shifts the keys by semitones." },
         { ids::tune, "The pitch of the whole instrument in cents, to a band's or a recording's reference." },
         { ids::hardness, hybrid ? "Hammer hardness: the timbre of a harder or softer strike (32 velocity steps per 100 %)."
@@ -295,10 +330,20 @@ Layout createParameterLayout()
     model->addChild (number (ids::damperRelease, "Damper Release", { -90.0f, 300.0f, 1.0f }, 0.0f, "%", 0));
     layout.add (std::move (model));
 
-    // the polyphony limit (an engine setting: a change rebuilds the instrument); last, after the voicing
+    // the polyphony limit and quality (engine settings: a change rebuilds the instrument); last, after the voicing
     auto engine = std::make_unique<juce::AudioProcessorParameterGroup> ("engine", "Engine", "|");
     engine->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ids::polyphony, kVersion }, "Polyphony",
         polyphonyChoices(), 0));
+    engine->addChild (std::make_unique<AudioParameterChoice> (ParameterID { ids::quality, kVersion }, "Quality",
+        qualityChoices(), 1)); // default: Medium
+    // custom quality parameters — only used when quality == Custom; excluded from presets
+    engine->addChild (number (ids::customBoardFTop,    "Board Ceiling",   { 500.0f,  5000.0f, 100.0f }, 3000.0f, " Hz", 0));
+    engine->addChild (number (ids::customStringFMax,   "String Ceiling",  { 1000.0f, 16000.0f, 500.0f }, 8000.0f, " Hz", 0));
+    engine->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::customHorizontal,   kVersion }, "Horizontal",   true));
+    engine->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::customLongitudinal, kVersion }, "Longitudinal", true));
+    engine->addChild (std::make_unique<AudioParameterBool> (ParameterID { ids::customDuplex,       kVersion }, "Duplex",       true));
+    engine->addChild (number (ids::customOversampling, "Oversampling",    { 1.0f, 8.0f, 1.0f }, 8.0f, "×", 0));
+    engine->addChild (number (ids::customFarEnd,       "Far End",         { 0.0f, 1.0f, 0.1f }, 1.0f, "", 1));
     layout.add (std::move (engine));
 
     // how the instrument answers the player: the velocity curve, transpose, tune (presets store them like every parameter)
@@ -323,7 +368,11 @@ const juce::StringArray& allParameterIds()
         ids::humanize,
         ids::hammerMass, ids::strikePoint, ids::gauge, ids::pickupGap, ids::pickupOffset, ids::tonebarDetune, ids::damperRelease,
         ids::polyphony,
-        ids::velocityCurve, ids::transpose, ids::tune
+        ids::velocityCurve, ids::transpose, ids::tune,
+        // new parameters added by the modal piano — must stay at the end (saved in projects and presets)
+        ids::quality,
+        ids::customBoardFTop, ids::customStringFMax, ids::customHorizontal,
+        ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd
     };
     return all;
 }
