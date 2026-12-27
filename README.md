@@ -164,3 +164,4 @@ SmartScreen reports them as unidentified.
 GPL-3.0-or-later (`LICENSE`). JUCE is licensed under the AGPLv3 or the JUCE
 licence; a distributed binary is therefore subject to the terms of the AGPLv3. The banks of the hybrid voices are covered by the licences
 of the free recordings they are built from (public domain, CC0, CC BY 3.0; [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md)).
+
