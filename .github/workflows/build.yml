@@ -56,7 +56,7 @@ jobs:
             os: ubuntu-22.04-arm
             pluginval-binary: ""
             extra-flags: -G Ninja
-            build-target: ToneWerk_Standalone
+            build-target: ToneWerk_Standalone Tests
 
     steps:
       - uses: ilammy/msvc-dev-cmd@v1
@@ -190,7 +190,7 @@ jobs:
         run: |
           cp "${{ github.workspace }}/LICENSE" LICENSE.txt
           cp "${{ github.workspace }}/packaging/CREDITS.md" CREDITS.md
-          7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" ${{ matrix.build-target && 'Standalone/' || '.' }}
+          7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" ${{ matrix.build-target && 'Standalone/ LICENSE.txt CREDITS.md' || '.' }}
 
       - name: Upload
         uses: actions/upload-artifact@v4
