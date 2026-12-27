@@ -25,8 +25,8 @@ instrument choice is saved in projects and presets; new instruments go at the en
   pickup; no samples. The presets are calibrated key by key against recordings at 44.1 kHz. The Pianet has no sustain pedal (the
   pad is the damper); CC1 moves the pickups live (the "bark").
 - **Hybrid voices** (the hybrid engine): a short PCM attack from the bank crossfades into 48 computed modes per key; decay, damper,
-  half pedal and the sympathetic strings (the grands and the upright) are computed. The banks are loaded from disk at startup
-  (37 MB, alongside the plugin binary); removing the hybrid instruments removes that footprint entirely.
+  half pedal and the sympathetic strings (the grands and the upright) are computed. The banks are compiled into the binary
+  at build time; removing the hybrid instruments removes that footprint entirely.
 - **Modal piano** (the OpenPiano engine): full physical string model — stiff-string wave equation, Hunt-Crossley hammer,
   soundboard radiation, stereo bridge output. No samples. Runs at the host rate (capped at 48 kHz). CPU cost scales with
   the quality profile; Economy runs on a Pi 4 at moderate polyphony, High matches a desktop.

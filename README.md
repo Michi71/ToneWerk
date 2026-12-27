@@ -49,7 +49,7 @@ CMake options:
 | Modal (OpenPiano) | Grand Piano, Upright Piano | full physical string model: stiff-string wave equation, Hunt-Crossley hammer, stereo soundboard |
 
 Nothing has to be installed besides the plugin: the physical models and the modal piano compute everything. The hybrid voice
-banks (37 MB) are loaded from disk at startup alongside the plugin binary; removing the hybrid instruments removes that
+banks (37 MB) are compiled into the binary; removing the hybrid instruments removes that
 footprint. The engines render mono; the modal piano is stereo. The effect chain and reverb make the stereo image.
 
 ## Usage

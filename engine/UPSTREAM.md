@@ -24,7 +24,7 @@ The modal piano engine is [OpenPiano](https://github.com/jackhenrymillar-collab/
 - **The hybrid banks.** The hybrid engine compiles its banks into itself as generated sources (`hybrid_*_bank.cpp`). As text
   they are 30–110 MB each, over GitHub's file limit. ToneWerk keeps the bank images (`hybrid/banks`, 37 MB) and generates the
   same arrays at build time with `tools/embed_bank.cpp`; the headers `hybrid_*_bank.h` are the engine's own. The banks are
-  loaded from disk at runtime (placed alongside the plugin binary); removing the hybrid instruments removes that footprint.
+  compiled into the binary at build time; removing the hybrid instruments removes that footprint.
 - **The modal engine.** `engine/modal/` holds the OpenPiano sources unchanged (AGPLv3). `adapters/modal_engine.cpp` is
   ToneWerk's adapter. The modal engine uses its own `openpiano` namespace (no renaming needed) and is built as a separate
   static library. It renders stereo and runs at the host rate (capped at 48 kHz); it bypasses the plugin's resampler.
