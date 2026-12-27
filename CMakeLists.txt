@@ -105,5 +105,8 @@ pamplejuce_add_tests()
 
 # Give the test target access to OpenPiano's public headers (for the adapter fidelity test)
 target_include_directories(Tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/engine/modal/include")
+if(WIN32)
+    target_compile_definitions(Tests PRIVATE _USE_MATH_DEFINES) # M_PI
+endif()
 
 include(GitHubENV)

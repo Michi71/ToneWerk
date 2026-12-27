@@ -18,6 +18,7 @@ function(tonewerk_engine_options target)
   endif()
   if(WIN32)
     target_compile_definitions(${target} PRIVATE _CRT_SECURE_NO_WARNINGS)   # fopen, getenv
+    target_compile_definitions(${target} PRIVATE _USE_MATH_DEFINES)         # M_PI (OpenPiano)
   endif()
   if(MSVC)
     target_compile_options(${target} PRIVATE /fp:precise /bigobj)
