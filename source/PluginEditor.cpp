@@ -557,9 +557,8 @@ class PerformancePanel : public juce::Component
     };
 
 public:
-    PerformancePanel (juce::AudioProcessorValueTreeState& state, bool cpuVisible,
-                      std::function<void (bool)> onCpuToggle)
-        : state_ (state), onCpuToggle_ (std::move (onCpuToggle))
+    PerformancePanel (juce::AudioProcessorValueTreeState& state)
+        : state_ (state)
     {
         auto* qp = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ids::quality));
 
@@ -603,19 +602,8 @@ public:
         for (auto* c : { &horizontal_, &longitudinal_, &duplex_ })
             addAndMakeVisible (*c);
 
-        cpuToggle_.setClickingTogglesState (true);
-        cpuToggle_.setToggleState (cpuVisible, juce::dontSendNotification);
-        cpuToggle_.setButtonText (cpuVisible ? "Hide CPU meter" : "Show CPU meter");
-        cpuToggle_.onClick = [this]
-        {
-            const bool v = cpuToggle_.getToggleState();
-            cpuToggle_.setButtonText (v ? "Hide CPU meter" : "Show CPU meter");
-            if (onCpuToggle_) onCpuToggle_ (v);
-        };
-        addAndMakeVisible (cpuToggle_);
-
         updateSelection (false);
-        setSize (480, 360);
+        setSize (480, 280);
     }
 
     void paint (juce::Graphics& g) override
@@ -636,8 +624,6 @@ public:
         // target label for profiles
         if (selected_ >= 0 && selected_ < 4)
             drawText (g, kProfiles[selected_].target, 24.0f, 238.0f, 9.0f, dim);
-
-        drawText (g, "DISPLAY",   24.0f,  float (getHeight()) - 80.0f, 9.0f, accent, true);
     }
 
     void resized() override
@@ -653,9 +639,6 @@ public:
         horizontal_.setBounds   (350, 72,  100, 28);
         longitudinal_.setBounds (350, 112, 100, 28);
         duplex_.setBounds       (350, 152, 100, 28);
-
-        const int bottomY = getHeight() - 56;
-        cpuToggle_.setBounds (24, bottomY + 4, 180, 24);
     }
 
 private:
@@ -708,10 +691,8 @@ private:
     static constexpr float kColW = 92.0f;
 
     juce::AudioProcessorValueTreeState& state_;
-    std::function<void (bool)>          onCpuToggle_;
     juce::TextButton                    profileButtons_[4];
     juce::TextButton                    customButton_;
-    juce::TextButton                    cpuToggle_;
     // custom mode controls
     std::unique_ptr<NumberBar>          boardFTop_, stringFMax_, oversampling_, farEnd_;
     juce::ToggleButton                  horizontal_, longitudinal_, duplex_;
@@ -1306,7 +1287,7 @@ void PluginEditor::layoutCanvas()
 {
     using R = juce::Rectangle<int>;
     about_.setBounds (18, 12, 176, 58);
-    options_.setBounds (200, 16, 136, 48);
+    options_.setBounds (kHeaderPanel.getRight() - 56, kHeaderPanel.getY() + 8, 48, 36);
     presetBox_.setBounds (352, 34, 424, 26);
     prevPreset_.setBounds (790, 20, 36, 40);
     nextPreset_.setBounds (832, 20, 36, 40);
@@ -1379,9 +1360,7 @@ void PluginEditor::showAbout()
 void PluginEditor::showPerformance()
 {
     performanceBox_ = &juce::CallOutBox::launchAsynchronously (
-        std::make_unique<PerformancePanel> (processor_.state(), cpuVisible_, [this] (bool visible) {
-            cpuVisible_ = visible;
-        }),
+        std::make_unique<PerformancePanel> (processor_.state()),
         getLocalArea (&options_, options_.getLocalBounds()), this);
 }
 
@@ -1401,6 +1380,7 @@ void PluginEditor::showInstrument()
     shownFamily_ = int (family);
     shownKeys_ = keys;
     shownVoicing_ = tw::voicingIds (family);
+    options_.setVisible (family == Family::Modal);
     for (auto& [id, knob] : voicing_)
     {
         knob->setVisible (shownVoicing_.contains (id));

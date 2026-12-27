@@ -228,9 +228,6 @@ private:
     // performance row
     std::unique_ptr<juce::Component> humanize_, velocityCurve_, polyphony_, volume_;
 
-    // CPU meter visibility (UI preference only — not a saved parameter; toggle in the about/settings panel)
-    bool cpuVisible_ = false;
-
     juce::MidiKeyboardComponent keyboard_;
     juce::String shownStatus_; // the instrument's status line, in its header
 
