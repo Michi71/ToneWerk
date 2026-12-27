@@ -213,80 +213,6 @@ def upright_tune(t, t0):  # the upright: a simple stride-like tune
         t.note(t0 + int(s * B), n, int(d * B) - 30, 104)
 
 
-def concert_grand_phrase(t, t0):  # Concert Grand: full chords with pedal, arching melody
-    t.cc(t0, 64, 127)
-    seq = [(36, [52, 55, 60, 64, 67]), (33, [52, 57, 60, 64, 69]), (41, [53, 57, 60, 65, 69]), (43, [53, 55, 59, 62, 67])]
-    for bar, (bass, v) in enumerate(seq):
-        b0 = t0 + bar * BAR
-        t.cc(b0, 64, 0); t.cc(b0 + 15, 64, 127)
-        t.note(b0, bass, BAR - E, 86)
-        t.chord(b0 + E, v, 3 * B, 80, spread=18)
-    mel = [(76, 0, 1), (79, 1, 1), (81, 2, 2), (79, 4, 1), (77, 5, 1), (76, 6, 2),
-           (74, 8, 1), (76, 9, 1), (77, 10, 2), (76, 12, 1.5), (74, 13.5, 0.5), (72, 14, 2)]
-    for n, s, d in mel:
-        t.note(t0 + int(s * B), n, int(d * B) - 25, 98)
-    t.cc(t0 + 4 * BAR, 64, 0)
-
-
-def soft_felt_phrase(t, t0):  # Soft Felt: gentle, slow chords — the felt mutes the attack
-    t.cc(t0, 64, 127)
-    seq = [(41, [57, 60, 65, 69]), (36, [55, 60, 64, 67]), (43, [59, 62, 67, 71]), (38, [57, 62, 65, 69])]
-    for bar, (bass, v) in enumerate(seq):
-        b0 = t0 + bar * BAR
-        t.cc(b0, 64, 0); t.cc(b0 + 15, 64, 127)
-        t.note(b0, bass, 2 * B, 70)
-        t.chord(b0, v, 2 * B - 20, 62, spread=25)
-        t.chord(b0 + 2 * B, v, 2 * B - 20, 58, spread=20)
-    t.cc(t0 + 4 * BAR, 64, 0)
-
-
-def bright_hammers_phrase(t, t0):  # Bright Hammers: crisp staccato chords and a bright top line
-    for bar, (bass, v) in enumerate([(48, [60, 64, 67]), (45, [57, 60, 64]), (43, [55, 59, 62]), (41, [53, 57, 60])]):
-        b0 = t0 + bar * BAR
-        t.note(b0, bass, E, 96)
-        t.note(b0 + B + E, bass + 5, E, 88)
-        t.note(b0 + 2 * B, bass + 7, E, 92)
-        for k in range(8):
-            t.chord(b0 + k * E, v, E - 30, 88 if k % 2 == 0 else 68)
-    top = [(84, 0, 1), (83, 1, 0.5), (81, 1.5, 0.5), (79, 2, 1), (77, 3, 1),
-           (79, 4, 1), (81, 5, 1), (83, 6, 2), (84, 8, 1.5), (83, 9.5, 0.5), (81, 10, 2),
-           (79, 12, 1), (77, 13, 1), (76, 14, 2)]
-    for n, s, d in top:
-        t.note(t0 + int(s * B), n, int(d * B) - 20, 102)
-
-
-def gentle_touch_phrase(t, t0):  # Gentle Touch: soft dynamics, long sustain, legato melody
-    t.cc(t0, 64, 127)
-    for bar, (bass, v) in enumerate([(36, [52, 57, 60, 64]), (41, [57, 60, 65, 69]), (43, [55, 59, 62, 67]), (38, [57, 60, 65, 69])]):
-        b0 = t0 + bar * BAR
-        t.cc(b0, 64, 0); t.cc(b0 + 15, 64, 127)
-        t.note(b0, bass, BAR, 60)
-        t.chord(b0 + E, v, 3 * B + E, 56, spread=30)
-    mel = [(69, 0, 2), (71, 2, 1), (72, 3, 1), (74, 4, 2), (72, 6, 2),
-           (71, 8, 1.5), (69, 9.5, 0.5), (67, 10, 2), (69, 12, 4)]
-    for n, s, d in mel:
-        t.note(t0 + int(s * B), n, int(d * B) - 15, 72)
-    t.cc(t0 + 4 * BAR, 64, 0)
-
-
-def quick_dampers_phrase(t, t0):  # Quick Dampers: staccato, the damper closes fast
-    for bar in range(4):
-        b0 = t0 + bar * BAR
-        root = [48, 53, 50, 48][bar]
-        v = [[60, 64, 67, 72], [60, 65, 69, 72], [62, 65, 69, 74], [60, 64, 67, 72]][bar]
-        for k in range(8):
-            length = S + 10 if k % 2 == 0 else E - 20
-            vel = 92 if k % 4 == 0 else 72
-            if k % 2 == 0:
-                t.note(b0 + k * E, root - 12, length, vel + 8)
-            t.chord(b0 + k * E, v, length, vel)
-    top = [(72, 0, 0.5), (74, 1, 0.5), (76, 2, 1), (77, 3, 0.5), (76, 4, 0.5),
-           (74, 5, 0.5), (72, 6, 1), (69, 8, 0.5), (71, 9, 0.5), (72, 10, 1), (74, 11, 1),
-           (72, 12, 0.5), (71, 12.5, 0.5), (69, 13, 1), (67, 14, 2)]
-    for n, s, d in top:
-        t.note(t0 + int(s * B), n, int(d * B) - 15, 96)
-
-
 # --- the walk through the presets (program = the factory preset's place in the list) ---------------------------------------
 PRESETS = [
     ("Mark I Stage", rhodes_251),
@@ -303,12 +229,6 @@ PRESETS = [
     ("Splendid Grand", alberti),
     ("Salamander Grand", grand_swell),
     ("Upright Piano", upright_tune),
-    # modal piano presets (must match the order in PresetManager.cpp)
-    ("Concert Grand", concert_grand_phrase),
-    ("Soft Felt Grand", soft_felt_phrase),
-    ("Bright Hammers", bright_hammers_phrase),
-    ("Gentle Touch Grand", gentle_touch_phrase),
-    ("Quick Dampers", quick_dampers_phrase),
 ]
 LEAD_BARS = 1   # the switch: program change, then silence while the instrument is built
 MUSIC_BARS = 4

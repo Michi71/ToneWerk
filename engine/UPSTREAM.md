@@ -53,9 +53,9 @@ git clone https://github.com/jackhenrymillar-collab/OpenPianofull.git /tmp/openp
 
 # 2. Overwrite ToneWerk's copy (src and include only — do not touch adapters/)
 #    Do NOT use --delete: it would remove the TW: begin/end fenced additions.
-#    The fork lays out its sources as src/ and include/ at the repo root.
-rsync -a /tmp/openpiano/src/     engine/modal/src/
-rsync -a /tmp/openpiano/include/ engine/modal/include/
+#    The fork lays out its sources as engine/src and engine/include.
+rsync -a /tmp/openpiano/engine/src/     engine/modal/src/
+rsync -a /tmp/openpiano/engine/include/ engine/modal/include/
 
 # 3. Reapply any TW fences that the upstream changed — search for markers:
 git diff engine/modal/ | grep -A5 -B5 "TW: begin\|TW: end"
@@ -64,7 +64,7 @@ git diff engine/modal/ | grep -A5 -B5 "TW: begin\|TW: end"
 git diff --name-status engine/modal/
 
 # 5. Build and run tests
-bash build-on-server.sh
+cmake -B Builds -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build Builds && ctest --test-dir Builds --output-on-failure
 ```
 
 ToneWerk's additions to the OpenPiano sources are fenced with `// TW: begin` / `// TW: end` comments so they are easy to

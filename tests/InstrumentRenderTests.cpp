@@ -416,8 +416,9 @@ TEST_CASE ("OpenPiano adapter output matches direct PianoInstrument (stereo, dry
 
     // --- adapter: ModalEngine via createModalEngine ---
     tw::engines::Setup setup;
-    setup.preset  = "concert-grand";
-    setup.trimDb  = 0.0; // bypass trim so we compare raw engine output
+    setup.preset   = "concert-grand";
+    setup.trimDb   = 0.0; // bypass trim so we compare raw engine output
+    setup.quality  = tw::engines::Setup::Quality::High; // match OpenPiano's full settings
     std::string err;
     auto engine = tw::engines::createEngine (tw::engines::Family::Modal, setup, &err);
     REQUIRE (engine != nullptr);

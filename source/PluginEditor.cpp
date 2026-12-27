@@ -615,6 +615,7 @@ public:
         addAndMakeVisible (cpuToggle_);
 
         updateSelection (false);
+        setSize (480, 360);
     }
 
     void paint (juce::Graphics& g) override
@@ -1273,9 +1274,9 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     const auto p = kPerformancePanel.toFloat();
     if (openModule_ < 0) // else the details of an effect lie over the row
     {
-    const char* labels[] { "HUMANIZE", "VELOCITY", "MIDI LEARN", "MASTER" };
-    const char* notes[] { "Per-strike variation", "Velocity curve", "Assign any available CC", "Post-FX output" };
-    for (int k = 0; k < 4; ++k)
+    const char* labels[] { "HUMANIZE", "VELOCITY", "VOICES", "MIDI LEARN", "MASTER" };
+    const char* notes[] { "Per-strike variation", "Velocity curve", "Polyphony limit", "Assign any available CC", "Post-FX output" };
+    for (int k = 0; k < 5; ++k)
     {
         const float x = p.getX() + 20.0f + float (k * kPerformanceStep);
         drawText (g, labels[k], x, p.getY() + 16.0f, 9.0f, dim, true);
@@ -1286,7 +1287,7 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
             g.fillRect (x - 21.0f, p.getY() + 18.0f, 1.0f, 76.0f);
         }
     }
-    drawText (g, "Right-click a control", p.getX() + 20.0f + float (2 * kPerformanceStep), p.getY() + 44.0f, 13.0f, text);
+    drawText (g, "Right-click a control", p.getX() + 20.0f + float (3 * kPerformanceStep), p.getY() + 44.0f, 13.0f, text);
     }
 
     // keyboard

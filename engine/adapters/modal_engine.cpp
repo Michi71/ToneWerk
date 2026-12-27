@@ -88,7 +88,7 @@ namespace
                      Setup::Quality quality, const Setup& setup)
             : controls_ (controls),
               trim_ (static_cast<float> (std::pow (10.0, trimDb / 20.0))),
-              maxVoices_ (maxVoices > 0 ? maxVoices : kDefaultPolyphony),
+              maxVoices_ (maxVoices),
               quality_ (quality)
         {
             quality_custom_.boardFTop    = setup.customBoardFTop;
@@ -124,17 +124,22 @@ namespace
 
         void noteOn (int note, int velocity) override
         {
-            // steal the oldest sounding note when at the polyphony limit and sustain is not held
-            // (with sustain down the engine keeps all notes ringing; stealing would send a noteOff
-            // that the engine ignores anyway, so we let the engine manage its own voice count)
-            if (maxVoices_ > 0 && heldCount_ >= maxVoices_ && !sustainDown_)
+            // Don't add the same note twice (e.g. repeated noteOn while sustain is held)
+            for (int i = 0; i < heldCount_; ++i)
+                if (heldNotes_[i] == note) return;
+
+            // Steal the oldest sounding note when at the polyphony limit.
+            // This applies even with sustain held — that is when voices pile up most.
+            if (maxVoices_ > 0 && heldCount_ >= maxVoices_)
             {
                 const int oldest = heldNotes_[0];
                 std::copy (heldNotes_.begin() + 1, heldNotes_.begin() + heldCount_, heldNotes_.begin());
                 --heldCount_;
                 instrument_.noteOff (oldest, 64);
             }
-            heldNotes_[heldCount_++] = note;
+
+            if (heldCount_ < int (heldNotes_.size()))
+                heldNotes_[heldCount_++] = note;
             instrument_.noteOn (note, velocity);
         }
 
@@ -209,9 +214,6 @@ namespace
         int highestKey() const override    { return instrument_.highestNote(); }
 
     private:
-        // ModalPiano has no built-in polyphony limit; cap at 8 by default so the
-        // engine stays below ~80% CPU on a Pi 4 (each note ~10% at 512-sample blocks).
-        static constexpr int kDefaultPolyphony = 8;
         static constexpr int kMaxBlock = 4096;
 
         void applyQuality()
