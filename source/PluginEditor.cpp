@@ -292,6 +292,14 @@ public:
     }
     void focusGained (FocusChangeType) override { repaint(); }
     void focusLost (FocusChangeType) override { repaint(); }
+    // returns the y-coordinate (in this component's space) of the Modal family header, or -1 if not present
+    int modalHeaderY() const
+    {
+        for (const auto& [name, y] : headers_)
+            if (name == familyGroup (Family::Modal))
+                return int (y);
+        return -1;
+    }
     // for a screen reader: a list whose value is the loaded instrument; set by name
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override
     {
@@ -1003,7 +1011,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     options_.setTooltip ("Performance settings");
     options_.setMouseCursor (juce::MouseCursor::PointingHandCursor);
     options_.onClick = [this] { showPerformance(); };
-    canvas_.addAndMakeVisible (options_);
 
     // preset bar
     prevPreset_.setButtonText (utf8 ("\xe2\x80\xb9"));
@@ -1033,6 +1040,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     // instruments, level
     browser_ = std::make_unique<InstrumentBrowser> (state);
     canvas_.addAndMakeVisible (*browser_);
+    canvas_.addAndMakeVisible (options_); // must be after browser_ so it renders on top
     meter_ = std::make_unique<LevelMeter> (p);
     canvas_.addAndMakeVisible (*meter_);
 
@@ -1287,7 +1295,6 @@ void PluginEditor::layoutCanvas()
 {
     using R = juce::Rectangle<int>;
     about_.setBounds (18, 12, 176, 58);
-    options_.setBounds (kHeaderPanel.getRight() - 56, kHeaderPanel.getY() + 8, 48, 36);
     presetBox_.setBounds (352, 34, 424, 26);
     prevPreset_.setBounds (790, 20, 36, 40);
     nextPreset_.setBounds (832, 20, 36, 40);
@@ -1298,6 +1305,10 @@ void PluginEditor::layoutCanvas()
 
     browser_->setBounds (24, 104, 220, 610);
     meter_->setBounds (kHeaderPanel.getRight() - 258, kHeaderPanel.getY() + 6, 238, 92);
+    {
+        const int gy = static_cast<InstrumentBrowser*> (browser_.get())->modalHeaderY();
+        options_.setBounds (browser_->getRight() - 39, browser_->getY() + (gy >= 0 ? gy - 16 : 0), 56, 48);
+    }
 
     // voicing: the family's controls in a row, 125 wide at most
     resetVoicing_.setBounds (kVoicingPanel.getRight() - 150, kVoicingPanel.getY() + 11, 140, 28);
@@ -1380,7 +1391,7 @@ void PluginEditor::showInstrument()
     shownFamily_ = int (family);
     shownKeys_ = keys;
     shownVoicing_ = tw::voicingIds (family);
-    options_.setVisible (family == Family::Modal);
+    options_.setVisible (true);
     for (auto& [id, knob] : voicing_)
     {
         knob->setVisible (shownVoicing_.contains (id));
