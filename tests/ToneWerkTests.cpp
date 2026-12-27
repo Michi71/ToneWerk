@@ -1084,6 +1084,74 @@ TEST_CASE ("The modal piano allocates nothing while it plays", "[audio][modal][r
     CHECK (allocations == 0);
 }
 
+// no key stands out of its neighbours (engine/modal/src/piano/KeyLevels.h): the loudness of the first half second, K-weighted
+// (ITU-R BS.1770), against the median of the six keys on each side. Without the correction: rms 3 dB, the worst key 8 dB.
+TEST_CASE ("The modal piano's keys are even", "[audio][modal]")
+{
+    struct Biquad
+    {
+        double b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        double operator() (double x)
+        {
+            const double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x;
+            y2 = y1;
+            y1 = y;
+            return y;
+        }
+    };
+    tw::VoiceConfig config;
+    config.instrument = tw::instrumentIndex ("concert-grand");
+    REQUIRE (config.instrument >= 0);
+    tw::InstrumentVoice voice (config);
+    voice.prepare (48000.0, 512);
+
+    constexpr int first = 24, last = 99; // C1 to D sharp 7: above, a key's level depends on the quality
+    std::vector<double> level;
+    std::vector<float> l (512), r (512);
+    for (int note = first; note <= last; ++note)
+    {
+        voice.allNotesOff();
+        voice.noteOn (note, 100);
+        double energy = 0;
+        Biquad shelf[2], highpass[2];
+        for (int ch = 0; ch < 2; ++ch)
+        {
+            shelf[ch] = { 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585 };
+            highpass[ch] = { 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };
+        }
+        for (int b = 0; b < 47; ++b)
+        {
+            voice.render (l.data(), r.data(), 512);
+            for (size_t i = 0; i < l.size(); ++i)
+            {
+                const double yl = highpass[0](shelf[0](double (l[i]))), yr = highpass[1](shelf[1](double (r[i])));
+                energy += yl * yl + yr * yr;
+            }
+        }
+        level.push_back (10.0 * std::log10 (energy + 1e-15));
+    }
+
+    double sum = 0;
+    const int keys = int (level.size());
+    for (int k = 0; k < keys; ++k)
+    {
+        std::vector<double> around;
+        for (int j = std::max (0, k - 6); j <= std::min (keys - 1, k + 6); ++j)
+            if (j != k)
+                around.push_back (level[size_t (j)]);
+        std::sort (around.begin(), around.end());
+        const double deviation = level[size_t (k)] - around[around.size() / 2];
+        INFO ("note " << first + k << ": " << deviation << " dB against its neighbours");
+        CHECK (std::abs (deviation) < 4.0);
+        sum += deviation * deviation;
+    }
+    const double rms = std::sqrt (sum / keys);
+    INFO ("rms " << rms << " dB");
+    CHECK (rms < 1.2);
+}
+
 TEST_CASE ("The polyphony choices map to voice limits", "[parameters][polyphony]")
 {
     CHECK (tw::polyphonyVoices (0) == 0);

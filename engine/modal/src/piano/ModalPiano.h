@@ -155,6 +155,7 @@ private:
         mutable float tensionRise = 0; // latest tension rise / rest tension
         float restTension = 1;
         float outScale = 1;       // loudness lift for soft notes (bridge force up, bridge input down)
+        float evenGain = 1;       // TW: the key's level correction (KeyLevels.h), for the lengthwise force
         int zone = 0;             // bridge zone the string presses on
         float sympTopF = 0;       // frequency of the highest mode kept while only resonating [Hz]
         float strikeBase = 0;     // where the hammer meets it, as a fraction of the length

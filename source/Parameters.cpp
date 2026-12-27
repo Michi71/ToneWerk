@@ -33,16 +33,14 @@ const std::vector<Instrument>& instruments()
         { Family::Hybrid, "splendid_hybrid", "Splendid Grand Piano", -3.0f, -3.7f },
         { Family::Hybrid, "salamander",      "Salamander Grand Piano", 1.0f, -8.2f },
         { Family::Hybrid, "upright",         "Upright Piano KW",    -4.0f, -4.2f },
-        // With outputGain=1.0, safetyClip runs as designed (tanh above 0.8) — raw peak ~-1 dBFS.
-        // trimDb brings the level to match Rhodes mark1 at -12.5 dBFS: -11.5 dB.
-        // fxLevelDb matched to Rhodes reference level.
-        // With outputGain=1.0, safetyClip runs as designed (tanh above 0.8).
-        // trimDb measured: concert-grand C4 v127 peak = -16.8 dBFS vs Rhodes mark1 = -12.5 dBFS → +4.3 dB.
-        { Family::Modal,  "concert-grand",  "Concert Grand",       4.3f,  -1.2f },
-        { Family::Modal,  "soft-felt",      "Soft Felt Grand",     4.3f,  -1.2f },
-        { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -1.2f },
-        { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -1.2f },
-        { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -1.2f },
+        // The modal piano, with its key levels evened out (engine/modal/src/piano/KeyLevels.h): at +4.3 dB the median of C3-C5
+        // at velocity 100 is -23.0 dB (RMS of the first 200 ms), the sampled grands and the upright are at -20.8 ... -21.8 dB.
+        // Two presets are quieter by design. fxLevelDb as above, measured against the other instruments' values.
+        { Family::Modal,  "concert-grand",  "Concert Grand",       4.3f,  -4.2f },
+        { Family::Modal,  "soft-felt",      "Soft Felt Grand",     4.3f,  -4.1f },
+        { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -7.2f },
+        { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -7.2f },
+        { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -4.2f },
     };
     return all;
 }

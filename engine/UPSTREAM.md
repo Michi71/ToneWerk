@@ -70,6 +70,11 @@ cmake -B Builds -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build Builds && c
 ToneWerk's additions to the OpenPiano sources are fenced with `// TW: begin` / `// TW: end` comments so they are easy to
 reapply if the upstream changes the same lines. After updating, search for `TW: begin` to verify all fences are intact.
 
+`engine/modal/src/piano/KeyLevels.h` is ToneWerk's own: a level correction for each key, because OpenPiano's keys differ by up to
+14 dB within four semitones. It is fitted to the voicing of the recorded commit. After an update that changes the body, the strings or
+the voicing, run the test "The modal piano's keys are even" and fit the table again (one round of subtracting each key's deviation
+is enough).
+
 Update the `modal/` version entry in the table above with the fork's commit SHA and a one-line summary of what changed.
 
 Licences: GPL-3.0-or-later, every ToneWerk source with its SPDX header. `reeds/src/core/pickup_tables.h` holds the tables of

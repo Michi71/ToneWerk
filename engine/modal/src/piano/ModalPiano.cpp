@@ -8,6 +8,7 @@ Licensed under the GNU Affero General Public License v3 or later (see LICENSE).
 */
 
 #include "ModalPiano.h"
+#include "KeyLevels.h" // TW
 
 #include <algorithm>
 #include <cmath>
@@ -313,7 +314,11 @@ int ModalPiano::addString (const StringSpec& spec, int keyIndex, Kind kind, doub
         const double pos = std::clamp ((key.midiNote - kLowestKey) / 3.0, 0.0, 28.999);
         const int i = (int) pos;
         const double db = voicingDb[i] + (voicingDb[i + 1] - voicingDb[i]) * (pos - i);
-        const float g = (float) std::pow (10.0, db / 20.0);
+        // TW: begin — even key levels (was: 10^(db / 20))
+        const double evenDb = kKeyLevelDb[(size_t) keyIndex];
+        const float g = (float) std::pow (10.0, (db + evenDb) / 20.0);
+        s.evenGain = (float) std::pow (10.0, evenDb / 20.0);
+        // TW: end
         // Tone voicing (needling or hardening the felt): the slope of the upper partials, in dB
         // per octave of partial number, fitted note by note to the recorded grand's brightness
         static constexpr double toneDb[30] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -6.8, -7.8, -6.5, -5.2,
@@ -1877,7 +1882,7 @@ double ModalPiano::runLongitudinal (const String& s)
     {
         for (int i = 0; i < s.longCount; ++i)
             lm.zr[(size_t) (s.longFirst + i)] = lm.zi[(size_t) (s.longFirst + i)] = 0;
-        return force * settings.longitudinalCoupling * keys[(size_t) s.key].numStrings * s.outScale;
+        return force * settings.longitudinalCoupling * keys[(size_t) s.key].numStrings * s.outScale * s.evenGain; // TW: evenGain
     }
 
     double resonant = 0;
@@ -1901,7 +1906,7 @@ double ModalPiano::runLongitudinal (const String& s)
     // The lengthwise resonances reach the board less well than the slow stretch: they are
     // sharp peaks in the treble region and, coupled fully, ring as a whistle
     force += settings.longitudinalResonantShare * resonant;
-    return force * settings.longitudinalCoupling * keys[(size_t) s.key].numStrings * s.outScale;
+    return force * settings.longitudinalCoupling * keys[(size_t) s.key].numStrings * s.outScale * s.evenGain; // TW: evenGain
 }
 
 void ModalPiano::process (float* left, float* right, int numSamples)
