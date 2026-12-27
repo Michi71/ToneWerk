@@ -6,15 +6,15 @@
 
 Electric and acoustic keyboards as a plugin and standalone app, with an MK8 effect chain: the Rhodes Mark I, Mark II, Mark V,
 Mark 7, Mark 8 and Sparkle Top and the Wurlitzer 200A and Hohner Pianet T (physical models), the Hohner Clavinet D6, the
-Splendid and Salamander grands and an upright piano (hybrid voices: a sampled attack that turns into computed modes), and a
-Grand Piano and Upright Piano (full physical string model via OpenPiano). The list, the voicing controls and the licences are in [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md). Built with [JUCE](https://juce.com) on the [Pamplejuce](https://github.com/sudara/pamplejuce)
+Splendid and Salamander grands and an upright piano (hybrid voices: a sampled attack that turns into computed modes), and five
+modal grand pianos (a full physical string model, based on OpenPiano). The list, the voicing controls and the licences are in [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md). Built with [JUCE](https://juce.com) on the [Pamplejuce](https://github.com/sudara/pamplejuce)
 template for **macOS, Linux and Windows** as **VST3, AU (macOS), CLAP and Standalone**.
 
 ## Repository layout
 
 | Folder | Contents |
 |---|---|
-| `engine/` | the three sound engines (Rhodes, reed pianos, hybrid voices with their banks) and the MK8 effect chain; versions and build in [engine/UPSTREAM.md](engine/UPSTREAM.md) |
+| `engine/` | the four sound engines (Rhodes, reed pianos, hybrid voices with their banks, modal piano) and the MK8 effect chain; versions and build in [engine/UPSTREAM.md](engine/UPSTREAM.md) |
 | `source/` | the plugin: processor, loader, resampler, presets, user interface |
 | `tests/` | Catch2 tests (`Tests`) |
 | `JUCE/`, `cmake/`, `modules/clap-juce-extensions/` | submodules (JUCE `develop`, Pamplejuce CMake helpers, CLAP) |
@@ -56,7 +56,7 @@ footprint. The engines render mono; the modal piano is stereo. The effect chain 
 
 - **Window**: 1320 × 920 at 100 %, resizable from 75 to 150 % in its proportions. A click on the name **TONEWERK** opens
   the about box (version, licence, credits).
-- **Instrument**: the presets of the three engines, in the browser at the left grouped by engine; a click loads one, and with
+- **Instrument**: the presets of the four engines, in the browser at the left grouped by engine; a click loads one, and with
   the browser focused (Tab) the arrow keys step through them. Switching builds the new instrument in the background (the physical models
   design and voice their keys, ~0.1–0.5 s); the previous instrument fades out in 30 ms.
 - **Master** (volume, −48 … +12 dB) after the effect chain, followed by a peak limiter (attack 0.1 ms, release 120 ms, no lookahead)
@@ -82,19 +82,20 @@ footprint. The engines render mono; the modal piano is stereo. The effect chain 
   output that much faster or slower, so the decay times change with it by 6 % at most, and a hybrid voice passes the
   resampler too while Tune is not 0. A change of Tune rebuilds the instrument like a voicing control (sounding notes ring
   out at the old pitch). Presets store both.
-- **Performance** (⚙ button, top right): quality profiles for the modal piano engine. Economy and Low run on a Raspberry Pi 4;
+- **Performance** (⚙ in the browser's MODAL PIANOS header): quality profiles for the modal piano engine. Economy and Low run on a Raspberry Pi 4;
   Medium on a Pi 5 (default); High on a desktop or fast laptop. Custom exposes the individual parameters: board frequency top,
   string frequency maximum, oversampling, horizontal/longitudinal/duplex coupling and far-end impedance. Selecting a profile
-  copies its values into the Custom controls as a starting point. The CPU load meter (top right of the header) shows the
-  audio thread's load in real time.
+  copies its values into the Custom controls as a starting point.
 - **Voices** (polyphony): *All* (default) or a limit of 64 … 8 keys for slower computers. Over the limit a new key makes the
   quietest voice fade out in 20–30 ms without a click (a released key before a held one). Changing it rebuilds the instrument.
   Measured on an Apple M4 Max at 48 kHz with the effect chain and the reverb on, every key held with the pedal costs 4–9 % of
-  one core (the Salamander the most), with 16 voices 2–4 %; a ten-year-old laptop needs about three to four times as much
+  one core (the Salamander the most), with 16 voices 2–4 %. The modal piano needs far more: at Medium 36 % for eight keys,
+  74–78 % for every key and 30 % with 16 voices. A ten-year-old laptop needs about three to four times as much
   (`./Builds/Tests "[.cpu]"` measures it).
 - **Voicing**: the controls of the instrument's engine on top of its calibration. The physical models take the technician's
   controls (hardness, hammer mass, strike point, tine or reed gauge, pickup gap and offset, the Rhodes' tonebar, damper), the
-  hybrid voices hardness, decay, unison and stretch on their poles ([docs/INSTRUMENTS.md](docs/INSTRUMENTS.md)). Every change
+  hybrid voices hardness, decay, unison and stretch on their poles, the modal piano hammer, dynamics, damper, age, room and
+  action ([docs/INSTRUMENTS.md](docs/INSTRUMENTS.md)). Every change
   rebuilds the instrument (after 250 ms without further changes). Sounding notes ring out with the voicing they were struck
   with, pedal and key releases included, while every new strike plays the new voicing; for that time two instruments compute.
   A further change while notes still ring out fades them in 30 ms (two instruments at most). A harder or heavier hammer or a thinner
@@ -117,6 +118,9 @@ footprint. The engines render mono; the modal piano is stereo. The effect chain 
   The host saves the state, including the preset name, with the project.
 - **Keyboard**: the keys of the instrument (E1–E7 for the Rhodes and the clavinet, A1–C7 Wurlitzer, F1–E6 Pianet, A0–C8 the
   pianos), playable with the mouse; incoming MIDI notes light up.
+- **Demo** (left of the keyboard): plays one of two songs in a loop; the button beside ▶ switches between them, a click on the
+  bar jumps to that position. *Demo* loads nineteen factory presets one after the other (settings that are not saved are lost),
+  *Blues* plays on the current instrument.
 - **MIDI**: note on/off with velocity, CC64 (half pedal; the Pianet has none), CC1 (pickup offset of the physical models), CC7
   (the hybrid voices' volume), CC120/123.
 - **MIDI learn**: right-click a knob, switch or choice box (the instrument too) for **MIDI Learn**: the next controller that
@@ -146,8 +150,8 @@ footprint. The engines render mono; the modal piano is stereo. The effect chain 
   0.58 ms. A voice with less delay of its own (a hybrid voice, a physical model at 44.1 kHz) delays its output by the
   rest, so the host's compensation is right for all of them and need not change when the instrument does.
 - The screenshot above is rendered by a hidden test: `TONEWERK_SNAPSHOT=$PWD/docs/images/tonewerk.png ./Builds/Tests "[.snapshot]"`.
-- The three engines all call themselves `pmp::Engine`; each is built as its own library with the namespace renamed and reached
-  through one interface (`engine/adapters/sound_engine.h`, [engine/UPSTREAM.md](engine/UPSTREAM.md)).
+- The Rhodes, reed and hybrid engines all call themselves `pmp::Engine`; each is built as its own library with the namespace
+  renamed. All four engines are reached through one interface (`engine/adapters/sound_engine.h`, [engine/UPSTREAM.md](engine/UPSTREAM.md)).
 - A loader thread builds instruments (designs the keys, prepares the engine) and hands them over through an atomic pointer; the
   audio thread adopts them, fades the old one out and hands it back for deletion. Nothing is allocated or freed on the audio thread.
 - The effect chain (`pmp::Mk8Effects`) runs in the plugin at the host rate; the engines have none.
@@ -160,9 +164,9 @@ footprint. The engines render mono; the modal piano is stereo. The effect chain 
 
 ## CI
 
-`.github/workflows/build.yml` builds and tests on macOS (universal), Linux and Windows, validates the VST3 with pluginval
-(strictness 10) and uploads one zip per platform. The compiles come from sccache (GitHub's cache); link-time optimisation, whose
-links cannot be cached and took most of a build, is on only for a `v*` tag, which creates a release with the three zips (each with `LICENSE` and
+`.github/workflows/build.yml` builds and tests on macOS (universal), Linux (x64 and 64-bit ARM) and Windows, validates the
+VST3 with pluginval (strictness 10; not on ARM, which builds the standalone app only) and uploads one zip per platform. The compiles come from sccache (GitHub's cache); link-time optimisation, whose
+links cannot be cached and took most of a build, is on only for a `v*` tag, which creates a release with the four zips (each with `LICENSE` and
 `packaging/CREDITS.md`); its text is `packaging/RELEASE_NOTES.md`, so update that file and `VERSION` before tagging. A tag with a hyphen (`v0.3.0-beta1`) makes a pre-release. On a tag, and on a
 run started by hand, the macOS bundles are signed with a Developer ID and notarized by Apple ([docs/signing.md](docs/signing.md)); all other
 builds are signed ad hoc. The Windows builds are not signed:

@@ -733,7 +733,7 @@ public:
         using namespace tw::colours;
         drawText (g, "TONEWERK", 24.0f, 20.0f, 24.0f, text, true);
         drawText (g, utf8 ("v") + VERSION, 25.0f, 56.0f, 11.0f, dim);
-        paragraph (g, "Rhodes, reed pianos and hybrid voices from three sound engines, with an MK8 effect chain. "
+        paragraph (g, "Rhodes, reed pianos, hybrid voices and modal pianos from four sound engines, with an MK8 effect chain. "
                        "Modal piano engine based on OpenPiano by Michele Perrone and contributors (AGPLv3).", 84.0f, 46.0f);
         heading (g, "LICENCE", 140.0f);
         paragraph (g, utf8 ("GPL-3.0-or-later. Built with JUCE (AGPLv3). \xc2\xa9 2026 Michi71."), 158.0f, 20.0f);
