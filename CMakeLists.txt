@@ -100,8 +100,6 @@ endif()
 
 target_link_libraries("${PROJECT_NAME}" PRIVATE SharedCode)
 
-# The Standalone needs the .bank files copied next to it before it can load instruments.
-add_dependencies("${PROJECT_NAME}_Standalone" hybrid_banks_copy)
 
 pamplejuce_add_tests()
 
