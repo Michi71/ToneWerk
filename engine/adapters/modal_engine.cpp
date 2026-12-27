@@ -268,7 +268,7 @@ std::unique_ptr<SoundEngine> createModalEngine (const Setup& setup, std::string*
     if (v.modalHammer != 0.0f)
         controls.hammerHardness *= std::pow (2.0f, v.modalHammer / 100.0f);
     if (v.modalDynamics != 0.0f)
-        controls.dynamicsCurve += v.modalDynamics / 100.0f;
+        controls.dynamicsCurve = std::max (controls.dynamicsCurve + v.modalDynamics / 100.0f, 0.1f);
     if (v.modalDamper != 0.0f)
         controls.damperStrength *= std::pow (2.0f, v.modalDamper / 100.0f);
     controls.age  = std::clamp (v.modalAge    / 100.0f, 0.0f, 1.0f);

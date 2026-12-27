@@ -60,15 +60,7 @@ tonewerk_engine_options(reeds)
 # --- the hybrid engine: its banks compiled in --------------------------------------------------------------------------------
 # the hybrid engine embeds its banks as generated sources (30-110 MB of text each); ToneWerk keeps the images (hybrid/banks) and
 # generates the same sources at build time with a small host tool
-#
-# When cross-compiling, pass -DTONEWERK_EMBED_BANK_EXECUTABLE=/path/to/host/tonewerk_embed_bank to skip building the tool
-# for the target architecture and use a pre-built host binary instead.
-if(DEFINED TONEWERK_EMBED_BANK_EXECUTABLE)
-    add_executable(tonewerk_embed_bank IMPORTED GLOBAL)
-    set_target_properties(tonewerk_embed_bank PROPERTIES IMPORTED_LOCATION "${TONEWERK_EMBED_BANK_EXECUTABLE}")
-else()
-    add_executable(tonewerk_embed_bank tools/embed_bank.cpp)
-endif()
+add_executable(tonewerk_embed_bank tools/embed_bank.cpp)
 set(HYBRID_BANKS splendid:Splendid clav:Clav upright:Upright salamander:Salamander)
 set(HYBRID_BANK_SOURCES)
 foreach(entry ${HYBRID_BANKS})

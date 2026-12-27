@@ -181,7 +181,7 @@ juce::String parameterHelp (const juce::String& id, Family family)
         { ids::tonebarDetune, "Tuning of the tonebar against the tine, in cents." },
         { ids::damperRelease, "How long a note rings on after the key is released." },
         { ids::modalHammer,   "Hammer hardness of the piano felt: brighter and harder above 0, softer below. Offsets the preset." },
-        { ids::modalDynamics, "Velocity-to-speed curve: positive makes a light touch play louder, negative softer. Offsets the preset." },
+        { ids::modalDynamics, "Velocity-to-speed curve: positive makes a light touch play softer, negative louder. Offsets the preset; result is clamped above zero." },
         { ids::modalDamper,   "How quickly released notes are damped: higher rises faster, lower hangs longer. Offsets the preset." },
         { ids::modalAge,      "Piano wear: 0 is a new instrument, 100 is old with drift, inharmonicity and mechanical noise." },
         { ids::modalRoom,     "Early reflections of the room around the piano (0 = dry, 100 = full room). Added on top of the preset." },
