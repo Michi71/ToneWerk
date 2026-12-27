@@ -109,7 +109,7 @@ const juce::StringArray& voicingIds (Family family)
     static const juce::StringArray reeds { ids::hardness, ids::hammerMass, ids::strikePoint, ids::gauge, ids::pickupGap,
         ids::pickupOffset, ids::damperRelease };
     static const juce::StringArray hybrid { ids::hardness, ids::decay, ids::unison, ids::stretch };
-    static const juce::StringArray modal  {};
+    static const juce::StringArray modal  { ids::modalHammer, ids::modalDynamics, ids::modalDamper, ids::modalAge, ids::modalRoom, ids::modalAction };
     return family == Family::Tines ? tines : family == Family::Reeds ? reeds
          : family == Family::Modal  ? modal : hybrid;
 }
@@ -117,7 +117,9 @@ const juce::StringArray& voicingIds (Family family)
 const juce::StringArray& allVoicingIds()
 {
     static const juce::StringArray all { ids::hardness, ids::decay, ids::unison, ids::stretch, ids::hammerMass, ids::strikePoint,
-        ids::gauge, ids::pickupGap, ids::pickupOffset, ids::tonebarDetune, ids::damperRelease };
+        ids::gauge, ids::pickupGap, ids::pickupOffset, ids::tonebarDetune, ids::damperRelease,
+        ids::modalHammer, ids::modalDynamics, ids::modalDamper, ids::modalAge, ids::modalRoom,
+        ids::modalAction  };
     return all;
 }
 
@@ -134,6 +136,12 @@ juce::String voicingLabel (const juce::String& id, Family family)
     if (id == ids::pickupOffset) return "Pickup Offset";
     if (id == ids::tonebarDetune) return "Tonebar";
     if (id == ids::damperRelease) return "Damper";
+    if (id == ids::modalHammer)   return "Hammer";
+    if (id == ids::modalDynamics) return "Dynamics";
+    if (id == ids::modalDamper)   return "Damper";
+    if (id == ids::modalAge)      return "Age";
+    if (id == ids::modalRoom)     return "Room";
+    if (id == ids::modalAction)   return "Action";
     return id;
 }
 
@@ -172,6 +180,12 @@ juce::String parameterHelp (const juce::String& id, Family family)
         { ids::pickupOffset, "Moves the pickup off the rest position (the bark): more offset, more even overtones. CC1 moves it live." },
         { ids::tonebarDetune, "Tuning of the tonebar against the tine, in cents." },
         { ids::damperRelease, "How long a note rings on after the key is released." },
+        { ids::modalHammer,   "Hammer hardness of the piano felt: brighter and harder above 0, softer below. Offsets the preset." },
+        { ids::modalDynamics, "Velocity-to-speed curve: positive makes a light touch play softer, negative louder. Offsets the preset; result is clamped above zero." },
+        { ids::modalDamper,   "How quickly released notes are damped: higher rises faster, lower hangs longer. Offsets the preset." },
+        { ids::modalAge,      "Piano wear: 0 is a new instrument, 100 is old with drift, inharmonicity and mechanical noise." },
+        { ids::modalRoom,     "Early reflections of the room around the piano (0 = dry, 100 = full room). Added on top of the preset." },
+        { ids::modalAction,   "Offset from the preset's key, hammer and damper mechanical noises: 0 = preset default, −100 = silent, +100 = exaggerated. Physically modelled resonances, not noise." },
         { ids::decay, "Decay time of every mode: +100 % doubles it." },
         { ids::unison, "Spread of the strings of one note: more beating and shimmer." },
         { ids::stretch, "Stretch tuning about C4, in cents per octave." },
@@ -328,6 +342,13 @@ Layout createParameterLayout()
     model->addChild (number (ids::pickupOffset, "Pickup Offset", { -1.0f, 1.0f, 0.01f }, 0.0f, "", 2));
     model->addChild (number (ids::tonebarDetune, "Tonebar Detune", { -50.0f, 50.0f, 0.1f }, 0.0f, "ct"));
     model->addChild (number (ids::damperRelease, "Damper Release", { -90.0f, 300.0f, 1.0f }, 0.0f, "%", 0));
+    // Modal piano (OpenPiano) voicing — offsets from the preset; all 0 = preset as calibrated
+    model->addChild (number (ids::modalHammer,   "Hammer",   { -100.0f, 200.0f, 1.0f },  0.0f, "%", 0));
+    model->addChild (number (ids::modalDynamics, "Dynamics", { -100.0f, 100.0f, 1.0f },  0.0f, "%", 0));
+    model->addChild (number (ids::modalDamper,   "Damper",   { -90.0f,  200.0f, 1.0f },  0.0f, "%", 0));
+    model->addChild (number (ids::modalAge,      "Age",      {    0.0f, 100.0f,  1.0f },   0.0f, "", 0));
+    model->addChild (number (ids::modalRoom,     "Room",     {    0.0f, 100.0f,  1.0f },   0.0f, "", 0));
+    model->addChild (number (ids::modalAction,   "Action",   { -100.0f, 100.0f,  1.0f },   0.0f, "%", 0));
     layout.add (std::move (model));
 
     // the polyphony limit and quality (engine settings: a change rebuilds the instrument); last, after the voicing
@@ -372,7 +393,8 @@ const juce::StringArray& allParameterIds()
         // new parameters added by the modal piano — must stay at the end (saved in projects and presets)
         ids::quality,
         ids::customBoardFTop, ids::customStringFMax, ids::customHorizontal,
-        ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd
+        ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd,
+        ids::modalHammer, ids::modalDynamics, ids::modalDamper, ids::modalAge, ids::modalRoom, ids::modalAction
     };
     return all;
 }

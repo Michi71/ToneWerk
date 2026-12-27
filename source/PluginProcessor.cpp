@@ -35,6 +35,12 @@ PluginProcessor::PluginProcessor()
     pickupOffset_ = raw (ids::pickupOffset);
     tonebarDetune_ = raw (ids::tonebarDetune);
     damperRelease_ = raw (ids::damperRelease);
+    modalHammer_   = raw (ids::modalHammer);
+    modalDynamics_ = raw (ids::modalDynamics);
+    modalDamper_   = raw (ids::modalDamper);
+    modalAge_      = raw (ids::modalAge);
+    modalRoom_     = raw (ids::modalRoom);
+    modalAction_   = raw (ids::modalAction);
     humanizeAmount_ = raw (ids::humanize);
     polyphony_ = raw (ids::polyphony);
     quality_ = raw (ids::quality);
@@ -106,6 +112,12 @@ tw::VoiceConfig PluginProcessor::wantedConfig() const
     v.pickupOffset = pickupOffset_->load();
     v.tonebarDetune = tonebarDetune_->load();
     v.damperRelease = damperRelease_->load();
+    v.modalHammer   = modalHammer_->load();
+    v.modalDynamics = modalDynamics_->load();
+    v.modalDamper   = modalDamper_->load();
+    v.modalAge      = modalAge_->load();
+    v.modalRoom     = modalRoom_->load();
+    v.modalAction   = modalAction_->load();
     return c;
 }
 

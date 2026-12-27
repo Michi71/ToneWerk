@@ -36,6 +36,13 @@ struct Voicing
     float decay = 0;         // [%] Hybrid: T60 of every mode x 2^(decay/100)
     float unison = 0;        // [%] Hybrid: spread of the modes of one partial
     float stretch = 0;       // [cent/octave] Hybrid: stretch about C4
+    // Modal (OpenPiano) voicing — offsets from the preset base; all 0 = preset as calibrated
+    float modalHammer   = 0; // [%] hammer hardness: preset × 2^(modalHammer/100)
+    float modalDynamics = 0; // [%] dynamics curve: preset + modalDynamics/100; result clamped ≥ 0.1
+    float modalDamper   = 0; // [%] damper strength: preset × 2^(modalDamper/100)
+    float modalAge      = 0; // [0–100] shown as 0–100, divided by 100 in adapter: 0 = new piano, 1 = worn
+    float modalRoom     = 0; // [0–100] shown as 0–100, divided by 100 in adapter: 0 = dry
+    float modalAction   = 0; // [%] offset: 0 = preset default; adapter maps to actionNoise = clamp(1 + offset/100, 0, 2)
 };
 
 struct Setup

@@ -15,6 +15,8 @@
 
 #include <sound_engine.h>
 
+#include <algorithm>
+
 namespace
 {
 int instrumentCount() { return int (tw::instruments().size()); }
@@ -707,6 +709,124 @@ TEST_CASE ("The voicing reset button sets the voicing back to neutral", "[editor
         CHECK (std::abs (plugin.state().getRawParameterValue (id)->load()) < 1e-4f);
     CHECK (!reset->isEnabled());
     plugin.editorBeingDeleted (editor.get());
+}
+
+TEST_CASE ("Modal voicing knobs change the sound after the instrument is loaded", "[audio][voicing][modal]")
+{
+    // find the first modal instrument
+    int modalIdx = -1;
+    for (int i = 0; i < instrumentCount(); ++i)
+        if (tw::instrument (i).family == tw::engines::Family::Modal) { modalIdx = i; break; }
+    REQUIRE (modalIdx >= 0);
+
+    // Render past the latency and return one block of steady-state audio after a note-on.
+    auto captureBlock = [] (PluginProcessor& p, int note) {
+        juce::AudioBuffer<float> buf (2, 512);
+        // skip enough blocks to clear the resampler latency (up to ~100 ms at 48 kHz)
+        const int skip = int (0.1 * 48000.0 / 512) + 1;
+        for (int b = 0; b <= skip; ++b)
+        {
+            juce::MidiBuffer midi;
+            if (b == 0)
+                midi.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100), 0);
+            buf.clear();
+            p.processBlock (buf, midi);
+        }
+        std::vector<float> samples (512);
+        for (int k = 0; k < 512; ++k)
+            samples[k] = buf.getSample (0, k);
+        return samples;
+    };
+
+    // Render a decay tail (note-on then note-off, return RMS of tail). Used for damper.
+    auto decayRms = [] (PluginProcessor& p, int note) {
+        juce::AudioBuffer<float> buf (2, 512);
+        double sum = 0.0;
+        long frames = 0;
+        const int offBlock = int (0.1 * 48000.0 / 512);
+        const int totalBlocks = int (1.5 * 48000.0 / 512);
+        for (int b = 0; b < totalBlocks; ++b)
+        {
+            juce::MidiBuffer midi;
+            if (b == 0)
+                midi.addEvent (juce::MidiMessage::noteOn (1, note, (juce::uint8) 100), 0);
+            if (b == offBlock)
+                midi.addEvent (juce::MidiMessage::noteOff (1, note), 0);
+            buf.clear();
+            p.processBlock (buf, midi);
+            if (b > offBlock)
+            {
+                for (int k = 0; k < 512; ++k)
+                    sum += double (buf.getSample (0, k)) * buf.getSample (0, k);
+                frames += 512;
+            }
+        }
+        return frames > 0 ? std::sqrt (sum / frames) : 0.0;
+    };
+
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (48000.0, 512);
+    plugin.prepareToPlay (48000.0, 512);
+    setParam (plugin, tw::ids::instrument, float (modalIdx));
+    setParam (plugin, tw::ids::humanize, 0.0f);
+    REQUIRE (waitForInstrument (plugin, 512));
+
+    // For each knob: verify the rebuild fires, and that the rendered output changes.
+    // Hammer, dynamics, age, room, action: compare first-block samples (bit-for-bit diff).
+    // Damper: compare decay tail RMS (damper only affects decay, not the attack).
+    // Action: rebuild-only check (mechanical noise is too quiet vs. piano tone for a quick check).
+    struct KnobCase { const char* id; float value; bool checkDecay; bool rebuildOnly; };
+    const KnobCase knobs[] = {
+        { tw::ids::modalHammer,    100.0f, false, false },
+        { tw::ids::modalDynamics,   50.0f, false, false },
+        { tw::ids::modalDamper,    100.0f, true,  false },
+        { tw::ids::modalAge,        50.0f, false, false },
+        { tw::ids::modalRoom,       50.0f, false, false },
+        { tw::ids::modalAction,    100.0f, false, true  },
+    };
+    for (auto [id, value, checkDecay, rebuildOnly] : knobs)
+    {
+        REQUIRE (waitForInstrumentAlone (plugin, 512));
+
+        const std::vector<float> baseline = rebuildOnly ? std::vector<float>{} : captureBlock (plugin, 60);
+        const double baselineDecay = checkDecay ? decayRms (plugin, 60) : 0.0;
+        if (!rebuildOnly && !checkDecay)
+        {
+            REQUIRE (!baseline.empty());
+            // the first block may have only the latency-pad zeros; at least some samples must be non-zero
+            const bool hasSignal = std::any_of (baseline.begin(), baseline.end(), [] (float s) { return s != 0.0f; });
+            REQUIRE (hasSignal);
+        }
+        if (checkDecay)
+            REQUIRE (baselineDecay > 1e-5);
+
+        setParam (plugin, id, value);
+        juce::Thread::sleep (50);
+        CHECK_FALSE (plugin.instrumentReady()); // knob change must trigger a rebuild
+
+        REQUIRE (waitForInstrumentAlone (plugin, 512));
+
+        if (!rebuildOnly)
+        {
+            if (checkDecay)
+            {
+                const double changedDecay = decayRms (plugin, 60);
+                INFO ("knob " << id << " = " << value << ": decay baseline=" << baselineDecay << " changed=" << changedDecay);
+                CHECK (std::abs (changedDecay - baselineDecay) / (baselineDecay + 1e-9) > 0.005);
+            }
+            else
+            {
+                const std::vector<float> changed = captureBlock (plugin, 60);
+                bool differs = false;
+                for (size_t k = 0; k < baseline.size(); ++k)
+                    if (baseline[k] != changed[k]) { differs = true; break; }
+                INFO ("knob " << id << " = " << value << ": samples differ = " << differs);
+                CHECK (differs);
+            }
+        }
+
+        setParam (plugin, id, 0.0f);
+    }
 }
 
 // the level of every instrument before the soft clip: volume -24 dB, peaks and RMS referred back to 0 dB (hidden: "[.levels]")
