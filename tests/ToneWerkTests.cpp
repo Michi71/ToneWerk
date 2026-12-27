@@ -1784,3 +1784,38 @@ TEST_CASE ("The editor fits any window and leaves the host its keys", "[editor]"
     CHECK (handler->getValueInterface()->getCurrentValueAsString() == juce::String (tw::instrument (after).name));
     plugin.editorBeingDeleted (editor.get());
 }
+
+TEST_CASE ("The demo player forwards program changes and sustain pedal to the plugin", "[audio][demo]")
+{
+    // ToneWerk-Demo.mid has 14 program changes and 39 sustain pedal events.
+    // Start the demo, process one second of audio, and verify those event types appear in processBlock's MIDI buffer.
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (48000.0, 512);
+    plugin.prepareToPlay (48000.0, 512);
+
+    plugin.midiPlayer().play();
+
+    bool sawProgramChange = false, sawSustainOn = false, sawSustainOff = false;
+    juce::AudioBuffer<float> buf (2, 512);
+    const int blocks = int (48000.0 * 30.0 / 512); // up to 30 seconds of the demo
+    for (int b = 0; b < blocks && !(sawProgramChange && sawSustainOn && sawSustainOff); ++b)
+    {
+        juce::MidiBuffer midi;
+        buf.clear();
+        plugin.processBlock (buf, midi);
+        for (const auto meta : midi)
+        {
+            const auto msg = meta.getMessage();
+            if (msg.isProgramChange())
+                sawProgramChange = true;
+            if (msg.isController() && msg.getControllerNumber() == 64 && msg.getControllerValue() >= 64)
+                sawSustainOn = true;
+            if (msg.isController() && msg.getControllerNumber() == 64 && msg.getControllerValue() == 0)
+                sawSustainOff = true;
+        }
+    }
+
+    CHECK (sawProgramChange);
+    CHECK (sawSustainOn);
+    CHECK (sawSustainOff);
+}

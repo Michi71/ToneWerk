@@ -1006,8 +1006,7 @@ public:
 
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p), processor_ (p),
-      keyboard_ (p.keyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard),
-      midiPlayer_ (p.keyboardState())
+      keyboard_ (p.keyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard)
 {
     setLookAndFeel (&lnf_);
     auto& state = p.state();
@@ -1163,30 +1162,32 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     demoPlayButton_.setColour (juce::TextButton::buttonColourId, tw::colours::knob);
     demoPlayButton_.setColour (juce::TextButton::textColourOffId, tw::colours::accent);
     demoPlayButton_.onClick = [this] {
-        midiPlayer_.togglePlayback();
-        demoPlayButton_.setButtonText (midiPlayer_.isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6")); // ■ or ▶
+        auto& mp = processor_.midiPlayer();
+        mp.togglePlayback();
+        demoPlayButton_.setButtonText (mp.isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6")); // ■ or ▶
     };
     canvas_.addAndMakeVisible (demoPlayButton_);
 
-    demoSongButton_.setButtonText (MidiPlayer::songName (midiPlayer_.currentSong()));
+    demoSongButton_.setButtonText (MidiPlayer::songName (processor_.midiPlayer().currentSong()));
     demoSongButton_.setTooltip ("Switch demo song");
     demoSongButton_.setColour (juce::TextButton::buttonColourId, tw::colours::knob);
     demoSongButton_.setColour (juce::TextButton::textColourOffId, tw::colours::dim);
     demoSongButton_.onClick = [this] {
-        const auto next = midiPlayer_.currentSong() == MidiPlayer::Song::ToneWerk
+        auto& mp = processor_.midiPlayer();
+        const auto next = mp.currentSong() == MidiPlayer::Song::ToneWerk
                               ? MidiPlayer::Song::Blues
                               : MidiPlayer::Song::ToneWerk;
-        midiPlayer_.selectSong (next);
+        mp.selectSong (next);
         demoSongButton_.setButtonText (MidiPlayer::songName (next));
-        demoPlayButton_.setButtonText (midiPlayer_.isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6"));
+        demoPlayButton_.setButtonText (mp.isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6"));
     };
     canvas_.addAndMakeVisible (demoSongButton_);
 
-    auto* seekBar = new DemoSeekBar();
-    seekBar->onSeek = [this] (float pos) { midiPlayer_.seek (pos); };
+    auto seekBar = std::make_unique<DemoSeekBar>();
+    seekBar->onSeek = [this] (float pos) { processor_.midiPlayer().seek (pos); };
     seekBar->setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    canvas_.addAndMakeVisible (seekBar);
-    demoSeekBar_ = seekBar;
+    demoSeekBar_ = seekBar.get();
+    canvas_.addAndMakeVisible (seekBar.release());
     // the design scaled to the window, in its proportions
     setResizable (true, true);
     setResizeLimits (tw::Canvas::kWidth * 3 / 4, tw::Canvas::kHeight * 3 / 4, tw::Canvas::kWidth * 3 / 2, tw::Canvas::kHeight * 3 / 2);
@@ -1346,7 +1347,7 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
         const juce::Rectangle<float> barBg (px, py + 122.0f, 98.0f, 6.0f);
         g.setColour (tw::colours::panelEdge);
         g.fillRoundedRectangle (barBg, 3.0f);
-        const float progress = midiPlayer_.getProgress();
+        const float progress = processor_.midiPlayer().getProgress();
         if (progress > 0.0f)
         {
             g.setColour (tw::colours::accent);
@@ -1491,10 +1492,9 @@ void PluginEditor::timerCallback()
         fxSections_[i]->setBypassed (!fx && i != kReverbSection);
     }
 
-    // advance demo playback and repaint the keyboard panel when progress changes
-    midiPlayer_.tick();
-    const float progress = midiPlayer_.getProgress();
-    const bool playing = midiPlayer_.isPlaying();
+    // poll demo playback state from the processor and repaint the keyboard panel when progress changes
+    const float progress = processor_.midiPlayer().getProgress();
+    const bool playing = processor_.midiPlayer().isPlaying();
     if (std::abs (progress - shownProgress_) > 0.001f || playing != shownPlaying_)
     {
         shownProgress_ = progress;

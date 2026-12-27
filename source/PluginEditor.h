@@ -233,10 +233,9 @@ private:
     juce::String shownStatus_; // the instrument's status line, in its header
 
     // demo player (left side of the keyboard panel)
-    MidiPlayer midiPlayer_;
     juce::TextButton demoPlayButton_;
-    juce::TextButton demoSongButton_; // toggles between ToneWerk and Blues demo
-    juce::Component* demoSeekBar_ = nullptr; // owned by canvas_
+    juce::TextButton demoSongButton_; // toggles between Demo and Blues
+    juce::Component* demoSeekBar_ = nullptr; // owned by canvas_ (non-owning observer)
     float shownProgress_ = 0.0f;
     bool shownPlaying_ = false;
 

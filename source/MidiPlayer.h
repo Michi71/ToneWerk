@@ -1,54 +1,69 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 jhordies
-// MidiPlayer.h - demo MIDI file playback through the plugin's keyboard state (UI thread, no audio-thread allocations)
+// MidiPlayer.h - demo MIDI file playback injected into processBlock for sample-accurate timing
+//
+// The editor controls playback (play/stop/seek/song) via atomics. The processor calls fillMidiBuffer()
+// once per processBlock to inject due events — note-on/off, program changes, pedal — at their exact
+// sample positions. No allocation or locking occurs on the audio thread.
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
-// Plays the embedded demo MIDI file by driving keyboardState_ note-on/off events from the UI thread.
-// Call tick() from the editor's timerCallback(); it advances the playback position and fires due events.
-// No allocations or locks occur on the audio thread.
+#include <atomic>
+
 class MidiPlayer
 {
 public:
     enum class Song { ToneWerk, Blues };
     static constexpr int kNumSongs = 2;
-    static const char* songName (Song s) { return s == Song::Blues ? "Blues" : "ToneWerk"; }
+    static const char* songName (Song s) { return s == Song::Blues ? "Blues" : "Demo"; }
 
-    explicit MidiPlayer (juce::MidiKeyboardState& keyboardState);
-    ~MidiPlayer();
+    MidiPlayer();
+
+    // --- message/editor thread ---
 
     void play();
     void stop();
     void togglePlayback();
-    bool isPlaying() const { return playing_; }
+    bool isPlaying() const { return playing_.load (std::memory_order_relaxed); }
 
     Song currentSong() const { return song_; }
-    void selectSong (Song s); // stops playback, loads the new file, resets position
+    void selectSong (Song s); // stops, loads new file, resets position
 
-    // 0–1 position through the file; call from the UI thread
-    float getProgress() const;
+    // 0–1 progress, updated by the audio thread each block
+    float getProgress() const { return progress_.load (std::memory_order_relaxed); }
 
-    // seek to a normalised position (0–1); call from the UI thread
+    // seek to normalised position; safe to call from the message thread
     void seek (float position);
 
-    // advance playback and fire due MIDI events; call from the editor's timerCallback()
-    void tick();
+    // --- audio thread ---
+
+    // inject due MIDI events into midi for the current block; advances playback position.
+    // sampleRate must match the host rate. Call before keyboardState_.processNextMidiBuffer().
+    void fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double sampleRate);
 
 private:
     void loadMidi (Song s);
-    void allNotesOff();
-    void fireEventsUpTo (double timeSeconds);
+    void injectEvent (juce::MidiBuffer& midi, const juce::MidiMessage& msg, int samplePos);
+    void allNotesOff (juce::MidiBuffer& midi, int samplePos);
 
-    juce::MidiKeyboardState& keyboardState_;
-    juce::MidiMessageSequence sequence_; // all events, time in seconds
+    juce::MidiMessageSequence sequence_; // all events (time in seconds), loaded on message thread
     double totalLengthSeconds_ = 0.0;
-    double currentTimeSeconds_ = 0.0;
-    int nextEventIndex_ = 0;
-    bool playing_ = false;
     Song song_ = Song::ToneWerk;
 
-    // wall-clock reference for tick()
-    juce::int64 lastTickMs_ = 0;
+    // shared atomics: written by message thread, read by audio thread
+    std::atomic<bool>  playing_   { false };
+    std::atomic<float> seekPos_   { -1.0f }; // -1 = no pending seek
+    std::atomic<bool>  songDirty_ { false };  // selectSong triggered a reload
+
+    // audio-thread state (not shared)
+    double currentTimeSeconds_ = 0.0;
+    int    nextEventIndex_      = 0;
+
+    // message thread: pending song for reload
+    Song pendingSong_ = Song::ToneWerk;
+
+    // written by audio thread, read by message thread (UI update)
+    std::atomic<float> progress_ { 0.0f };
 };
