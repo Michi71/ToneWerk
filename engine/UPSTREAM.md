@@ -37,12 +37,36 @@ The modal piano engine is [OpenPiano](https://github.com/jackhenrymillar-collab/
 
 ## Updating
 
-Copy the engine's `src/core` (without its C API `capi*`; for the hybrid engine without the generated `hybrid_*_bank.cpp`)
-over its folder here, for the hybrid engine also the bank images (check them against the CRC-32 in the headers), and record
-the version in the table. To update the modal engine, copy `engine/modal/src/` and `engine/modal/include/` from the
-OpenPianofull fork and update the version entry. A new preset of an engine becomes an instrument by a line in `instruments()`
-(`source/Parameters.cpp`), at the end of the list (the index is saved in projects). New source files go into
-`engine/CMakeLists.txt`.
+**Private engines (Rhodes, reed, hybrid, MK8):** copy the engine's `src/core` (without its C API `capi*`; for the hybrid
+engine without the generated `hybrid_*_bank.cpp`) over its folder here, for the hybrid engine also the bank images (check
+them against the CRC-32 in the headers), and record the version in the table above. A new preset becomes an instrument by
+a line in `instruments()` (`source/Parameters.cpp`), at the end of the list (the index is saved in projects). New source
+files go into `engine/CMakeLists.txt`.
+
+**Modal engine (OpenPiano):** the sources live in `engine/modal/` and are meant to track the
+[OpenPianofull](https://github.com/jackhenrymillar-collab/OpenPianofull) fork. To update:
+
+```sh
+# 1. Clone or pull the fork
+git clone https://github.com/jackhenrymillar-collab/OpenPianofull.git /tmp/openpiano
+# or: git -C /tmp/openpiano pull
+
+# 2. Overwrite ToneWerk's copy (src and include only — do not touch adapters/)
+rsync -a --delete /tmp/openpiano/src/   engine/modal/src/
+rsync -a --delete /tmp/openpiano/include/ engine/modal/include/
+
+# 3. Check for new source files that need adding to engine/CMakeLists.txt
+git diff --name-status engine/modal/
+
+# 4. Build and run tests
+bash build-on-server.sh
+```
+
+ToneWerk's additions to the OpenPiano sources are fenced with `// TW: begin` / `// TW: end` comments so they survive a
+copy-over and are easy to reapply if the upstream changes the same lines. After updating, search for `TW: begin` to verify
+all fences are still intact.
+
+Update the `modal/` version entry in the table above with the fork's commit SHA and a one-line summary of what changed.
 
 Licences: GPL-3.0-or-later, every ToneWerk source with its SPDX header. `reeds/src/core/pickup_tables.h` holds the tables of
 [openwurli](https://github.com/hal0zer0/openwurli) (GPL-3.0-or-later). `engine/modal/` is AGPLv3 (OpenPiano).
