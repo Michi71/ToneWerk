@@ -51,23 +51,22 @@ jobs:
             pluginval-binary: ./pluginval.exe
             extra-flags: -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
           - name: Linux-aarch64
-            # Raspberry Pi / ARM64 Linux: build the Standalone in a native aarch64 container via QEMU.
+            # Raspberry Pi / ARM64 Linux: native ubuntu-22.04-arm runner (free for public repos, no QEMU).
             # pluginval has no aarch64 binary, so validation is skipped for this target.
-            os: ubuntu-22.04
+            os: ubuntu-22.04-arm
             pluginval-binary: ""
-            extra-flags: ""
-            run-on-arch: true
+            extra-flags: -G Ninja
             build-target: ToneWerk_Standalone
 
     steps:
       - uses: ilammy/msvc-dev-cmd@v1
 
       - name: Set up Clang
-        if: runner.os == 'Linux' && !matrix.run-on-arch
+        if: runner.os == 'Linux'
         uses: egor-tensin/setup-clang@v2
 
       - name: Install JUCE's Linux deps
-        if: runner.os == 'Linux' && !matrix.run-on-arch
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libjack-jackd2-dev libx11-dev libxi-dev libxinerama-dev libxext-dev \
@@ -93,35 +92,12 @@ jobs:
       - name: Configure
         # LTO only for releases: the compiles come from the sccache (94 % hits), the LTO links of the four binaries took 2-6 of the
         # 3-7 minutes of a build and cannot be cached
-        if: "!matrix.run-on-arch"
         run: cmake -B ${{ env.BUILD_DIR }} -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -DTONEWERK_LTO=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ${{ matrix.extra-flags }} .
 
       - name: Build
-        if: "!matrix.run-on-arch"
         run: cmake --build ${{ env.BUILD_DIR }} --config ${{ env.BUILD_TYPE }}${{ matrix.build-target && format(' --target {0}', matrix.build-target) || '' }}
 
-      - name: Build (aarch64 native via QEMU)
-        if: matrix.run-on-arch
-        uses: uraimo/run-on-arch-action@v2
-        with:
-          arch: aarch64
-          distro: ubuntu22.04
-          githubToken: ${{ github.token }}
-          dockerRunArgs: --volume "${{ github.workspace }}:/work"
-          install: |
-            apt-get update -q
-            apt-get install -y cmake ninja-build \
-              libasound2-dev libjack-jackd2-dev libx11-dev libxi-dev libxinerama-dev libxext-dev \
-              libxrandr-dev libxcursor-dev libfreetype6-dev libfontconfig1-dev libglu1-mesa-dev
-          run: |
-            cmake -B /work/${{ env.BUILD_DIR }} -S /work \
-              -G Ninja \
-              -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
-              -DTONEWERK_LTO=OFF
-            cmake --build /work/${{ env.BUILD_DIR }} --target ${{ matrix.build-target }}
-
       - name: Test
-        if: "!matrix.run-on-arch"
         working-directory: ${{ env.BUILD_DIR }}
         run: ctest --output-on-failure
 
@@ -135,7 +111,7 @@ jobs:
           ARTIFACTS_PATH=${{ env.BUILD_DIR }}/${{ env.PROJECT_NAME }}_artefacts/${{ env.BUILD_TYPE }}
           echo "ARTIFACTS_PATH=$ARTIFACTS_PATH" >> $GITHUB_ENV
           echo "VST3_PATH=$ARTIFACTS_PATH/VST3/${{ env.PRODUCT_NAME }}.vst3" >> $GITHUB_ENV
-          ARTIFACT_SUFFIX=${{ matrix.run-on-arch && 'Linux-aarch64' || runner.os }}
+          ARTIFACT_SUFFIX=${{ matrix.build-target && 'Linux-aarch64' || runner.os }}
           echo "ARTIFACT_NAME=${{ env.PRODUCT_NAME }}-${{ env.VERSION }}-${ARTIFACT_SUFFIX}" >> $GITHUB_ENV
 
       - name: Sign the bundles ad hoc (macOS)
@@ -214,7 +190,7 @@ jobs:
         run: |
           cp "${{ github.workspace }}/LICENSE" LICENSE.txt
           cp "${{ github.workspace }}/packaging/CREDITS.md" CREDITS.md
-          7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" ${{ matrix.run-on-arch && 'Standalone/' || '.' }}
+          7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" ${{ matrix.build-target && 'Standalone/' || '.' }}
 
       - name: Upload
         uses: actions/upload-artifact@v4
