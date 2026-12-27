@@ -50,6 +50,13 @@ jobs:
             os: windows-2022
             pluginval-binary: ./pluginval.exe
             extra-flags: -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
+          - name: Linux-aarch64
+            # Raspberry Pi / ARM64 Linux: native ubuntu-22.04-arm runner (free for public repos, no QEMU).
+            # pluginval has no aarch64 binary, so validation is skipped for this target.
+            os: ubuntu-22.04-arm
+            pluginval-binary: ""
+            extra-flags: -G Ninja
+            build-target: ToneWerk_Standalone Tests
 
     steps:
       - uses: ilammy/msvc-dev-cmd@v1
@@ -88,7 +95,7 @@ jobs:
         run: cmake -B ${{ env.BUILD_DIR }} -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -DTONEWERK_LTO=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ${{ matrix.extra-flags }} .
 
       - name: Build
-        run: cmake --build ${{ env.BUILD_DIR }} --config ${{ env.BUILD_TYPE }}
+        run: cmake --build ${{ env.BUILD_DIR }} --config ${{ env.BUILD_TYPE }}${{ matrix.build-target && format(' --target {0}', matrix.build-target) || '' }}
 
       - name: Test
         working-directory: ${{ env.BUILD_DIR }}
@@ -104,7 +111,8 @@ jobs:
           ARTIFACTS_PATH=${{ env.BUILD_DIR }}/${{ env.PROJECT_NAME }}_artefacts/${{ env.BUILD_TYPE }}
           echo "ARTIFACTS_PATH=$ARTIFACTS_PATH" >> $GITHUB_ENV
           echo "VST3_PATH=$ARTIFACTS_PATH/VST3/${{ env.PRODUCT_NAME }}.vst3" >> $GITHUB_ENV
-          echo "ARTIFACT_NAME=${{ env.PRODUCT_NAME }}-${{ env.VERSION }}-${{ runner.os }}" >> $GITHUB_ENV
+          ARTIFACT_SUFFIX=${{ matrix.build-target && 'Linux-aarch64' || runner.os }}
+          echo "ARTIFACT_NAME=${{ env.PRODUCT_NAME }}-${{ env.VERSION }}-${ARTIFACT_SUFFIX}" >> $GITHUB_ENV
 
       - name: Sign the bundles ad hoc (macOS)
         # Ad hoc, no Developer ID. JUCE's copy step signs the VST3 and the AU only;
@@ -118,6 +126,7 @@ jobs:
           done
 
       - name: Pluginval
+        if: matrix.pluginval-binary != ''
         run: |
           curl -fL --retry 5 --retry-all-errors --retry-delay 10 -O "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_${{ runner.os }}.zip"
           7z x pluginval_${{ runner.os }}.zip
@@ -181,7 +190,7 @@ jobs:
         run: |
           cp "${{ github.workspace }}/LICENSE" LICENSE.txt
           cp "${{ github.workspace }}/packaging/CREDITS.md" CREDITS.md
-          7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" .
+          7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" ${{ matrix.build-target && 'Standalone/ LICENSE.txt CREDITS.md' || '.' }}
 
       - name: Upload
         uses: actions/upload-artifact@v4
