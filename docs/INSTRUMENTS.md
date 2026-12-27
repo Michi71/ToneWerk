@@ -18,8 +18,11 @@ instrument choice is saved in projects and presets; new instruments go at the en
 | 9 | Splendid Grand Piano | `splendid_hybrid` | hybrid | hybrid | A0–C8 | host rate (bank 22.05 kHz) |
 | 10 | Salamander Grand Piano | `salamander` | hybrid | hybrid | A0–C8 | host rate (bank 44.1 kHz) |
 | 11 | Upright Piano KW | `upright` | hybrid | hybrid | A0–C8 | host rate (bank 22.05 kHz) |
-| 12 | Grand Piano | `grand` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
-| 13 | Upright Piano | `upright_modal` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
+| 12 | Concert Grand | `concert-grand` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
+| 13 | Soft Felt Grand | `soft-felt` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
+| 14 | Bright Hammers | `bright-hammers` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
+| 15 | Gentle Touch Grand | `gentle-touch` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
+| 16 | Quick Dampers | `quick-dampers` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
 
 - **Physical models** (the Rhodes and reed engines): every key is a physical system of hammer (or the Pianet's pad), tine or reed and
   pickup; no samples. The presets are calibrated key by key against recordings at 44.1 kHz. The Pianet has no sustain pedal (the
