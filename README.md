@@ -5,8 +5,9 @@
 ▶ [Watch the video](https://youtu.be/U0xUk3iMI5s): the first fourteen factory presets one after the other, three minutes.
 
 Electric and acoustic keyboards as a plugin and standalone app, with an MK8 effect chain: the Rhodes Mark I, Mark II, Mark V,
-Mark 7, Mark 8 and Sparkle Top and the Wurlitzer 200A and Hohner Pianet T (physical models), and the Hohner Clavinet D6, the
-Splendid and Salamander grands and an upright piano (hybrid voices: a sampled attack that turns into computed modes). The list, the voicing controls and the licences are in [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md). Built with [JUCE](https://juce.com) on the [Pamplejuce](https://github.com/sudara/pamplejuce)
+Mark 7, Mark 8 and Sparkle Top and the Wurlitzer 200A and Hohner Pianet T (physical models), the Hohner Clavinet D6, the
+Splendid and Salamander grands and an upright piano (hybrid voices: a sampled attack that turns into computed modes), and a
+Grand Piano and Upright Piano (full physical string model via OpenPiano). The list, the voicing controls and the licences are in [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md). Built with [JUCE](https://juce.com) on the [Pamplejuce](https://github.com/sudara/pamplejuce)
 template for **macOS, Linux and Windows** as **VST3, AU (macOS), CLAP and Standalone**.
 
 ## Repository layout
@@ -45,9 +46,11 @@ CMake options:
 | Rhodes | Rhodes Mark I, Mark II, Mark V, Mark 7, Mark 8, Sparkle Top | physical model: hammer, tine with tonebar, pickup; calibrated key by key |
 | Reed pianos | Wurlitzer 200A, Hohner Pianet T | physical model: hammer or pad, reed, electrostatic or magnetic pickup |
 | Hybrid | Hohner Clavinet D6, Splendid Grand Piano, Salamander Grand Piano, Upright Piano KW | hybrid: a short PCM attack crossfades into 48 computed modes per key |
+| Modal (OpenPiano) | Grand Piano, Upright Piano | full physical string model: stiff-string wave equation, Hunt-Crossley hammer, stereo soundboard |
 
-Nothing has to be installed besides the plugin: the physical models compute everything, and the banks of the hybrid voices (37 MB) are
-compiled into it. The engines render mono; the effect chain and the reverb make the stereo image.
+Nothing has to be installed besides the plugin: the physical models and the modal piano compute everything. The hybrid voice
+banks (37 MB) are loaded from disk at startup alongside the plugin binary; removing the hybrid instruments removes that
+footprint. The engines render mono; the modal piano is stereo. The effect chain and reverb make the stereo image.
 
 ## Usage
 
@@ -79,6 +82,11 @@ compiled into it. The engines render mono; the effect chain and the reverb make 
   output that much faster or slower, so the decay times change with it by 6 % at most, and a hybrid voice passes the
   resampler too while Tune is not 0. A change of Tune rebuilds the instrument like a voicing control (sounding notes ring
   out at the old pitch). Presets store both.
+- **Performance** (⚙ button, top right): quality profiles for the modal piano engine. Economy and Low run on a Raspberry Pi 4;
+  Medium on a Pi 5 (default); High on a desktop or fast laptop. Custom exposes the individual parameters: board frequency top,
+  string frequency maximum, oversampling, horizontal/longitudinal/duplex coupling and far-end impedance. Selecting a profile
+  copies its values into the Custom controls as a starting point. The CPU load meter (top right of the header) shows the
+  audio thread's load in real time.
 - **Voices** (polyphony): *All* (default) or a limit of 64 … 8 keys for slower computers. Over the limit a new key makes the
   quietest voice fade out in 20–30 ms without a click (a released key before a held one). Changing it rebuilds the instrument.
   Measured on an Apple M4 Max at 48 kHz with the effect chain and the reverb on, every key held with the pedal costs 4–9 % of
@@ -130,7 +138,8 @@ compiled into it. The engines render mono; the effect chain and the reverb make 
 - The physical models run at **44.1 kHz**, the rate their presets are calibrated at. A short Kaiser-windowed sinc resampler
   (`source/Resampler.*`, 48 taps) converts to the host rate; at 44.1 kHz it is bypassed. Its only delay is the lookahead of 24
   input samples (0.54 ms); passband flat to ±0.03 dB up to 18 kHz, 83–97 dB signal-to-noise (`tests/ResamplerTests.cpp`). The
-  hybrid voices run at the host rate and resample their banks themselves. `./Builds/Tests "[.latency]"` measures the time from note-on to the attack for
+  hybrid voices run at the host rate and resample their banks themselves. The modal piano runs at the host rate (capped at
+  48 kHz) and renders stereo directly; it bypasses the resampler. `./Builds/Tests "[.latency]"` measures the time from note-on to the attack for
   every instrument.
 - **Latency:** the plugin reports one latency to the host, the same for every instrument and tuning: the resampler's
   lookahead at its lowest ratio (a physical model tuned 100 cents down), 26 frames at 44.1 kHz, 28 at 48 kHz, about
@@ -162,6 +171,8 @@ SmartScreen reports them as unidentified.
 ## Licence
 
 GPL-3.0-or-later (`LICENSE`). JUCE is licensed under the AGPLv3 or the JUCE
-licence; a distributed binary is therefore subject to the terms of the AGPLv3. The banks of the hybrid voices are covered by the licences
+licence; a distributed binary is therefore subject to the terms of the AGPLv3. The modal piano engine is based on
+[OpenPiano](https://github.com/jackhenrymillar-collab/OpenPianofull) by Michele Perrone and contributors (AGPLv3).
+The banks of the hybrid voices are covered by the licences
 of the free recordings they are built from (public domain, CC0, CC BY 3.0; [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md)).
 
