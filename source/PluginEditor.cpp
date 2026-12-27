@@ -194,6 +194,75 @@ private:
     int limiting_ = 0;
 };
 
+// CPU load bar: 0–100 % of the audio block budget, with an overload indicator above 100 %
+class CpuMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+{
+public:
+    explicit CpuMeter (PluginProcessor& p) : processor_ (p)
+    {
+        setTooltip ("Audio thread CPU load: time spent in processBlock as a percentage of the block's real-time budget. "
+                    "Over 100 % means the block took longer than it had — expect crackles.");
+        startTimerHz (30);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace tw::colours;
+        const bool over = load_ > 1.0f;
+        const float w = float (getWidth()), h = float (getHeight());
+
+        // CPU chip icon: a small square with pins on the sides, left of the bar
+        const float iconSize = h - 4.0f;
+        const float ix = 0.0f, iy = (h - iconSize) * 0.5f;
+        const float pinLen = 3.0f, pinGap = iconSize / 4.0f;
+        const juce::Colour iconCol = over ? hot : dim;
+        g.setColour (iconCol);
+        g.drawRoundedRectangle (ix + pinLen, iy, iconSize - pinLen * 2.0f, iconSize, 1.5f, 1.0f);
+        for (int i = 1; i <= 2; ++i)
+        {
+            const float px = ix + pinLen + pinGap * float (i) - pinGap * 0.5f;
+            g.fillRect (px, iy, 1.0f, pinLen);
+            g.fillRect (px, iy + iconSize - pinLen, 1.0f, pinLen);
+        }
+        for (int i = 1; i <= 2; ++i)
+        {
+            const float py = iy + pinGap * float (i) - pinGap * 0.5f;
+            g.fillRect (ix, py, pinLen, 1.0f);
+            g.fillRect (ix + iconSize - pinLen, py, pinLen, 1.0f);
+        }
+
+        // bar: fills the remaining width to the right of the icon
+        const float gap = 4.0f;
+        const float bx = iconSize + gap, bw = w - bx, bh = h - 4.0f, by = (h - bh) * 0.5f;
+        g.setColour (meterOff);
+        g.fillRoundedRectangle (bx, by, bw, bh, 2.0f);
+        const float fill = juce::jmin (load_, 1.0f) * bw;
+        if (fill > 0.0f)
+        {
+            g.setColour (over ? hot : (load_ > 0.75f ? juce::Colour (0xffddaa00) : accent));
+            g.fillRoundedRectangle (bx, by, fill, bh, 2.0f);
+        }
+        if (over)
+        {
+            g.setColour (hot);
+            g.fillRoundedRectangle (bx + bw - 4.0f, by, 4.0f, bh, 2.0f);
+        }
+    }
+
+private:
+    void timerCallback() override
+    {
+        const float now = processor_.takeCpuLoad();
+        const float prev = load_;
+        load_ = now > load_ ? now : load_ * 0.89f; // fast attack, slow fall (~1 s)
+        if (std::abs (load_ - prev) > 0.005f)
+            repaint();
+    }
+
+    PluginProcessor& processor_;
+    float load_ = 0.0f;
+};
+
 // a bool parameter as a labelled switch, centred in its cell
 class Switch : public juce::Component
 {
@@ -844,6 +913,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     canvas_.addAndMakeVisible (*browser_);
     meter_ = std::make_unique<LevelMeter> (p);
     canvas_.addAndMakeVisible (*meter_);
+    cpuMeter_ = std::make_unique<CpuMeter> (p);
+    canvas_.addAndMakeVisible (*cpuMeter_);
 
     // voicing
     for (const auto& id : tw::allVoicingIds())
@@ -1106,6 +1177,7 @@ void PluginEditor::layoutCanvas()
 
     browser_->setBounds (24, 104, 220, 610);
     meter_->setBounds (kHeaderPanel.getRight() - 258, kHeaderPanel.getY() + 6, 238, 92);
+    cpuMeter_->setBounds (kHeaderPanel.getX() + 593, kHeaderPanel.getBottom() - 22, 155, 14);
 
     // voicing: the family's controls in a row, 125 wide at most
     resetVoicing_.setBounds (kVoicingPanel.getRight() - 150, kVoicingPanel.getY() + 11, 140, 28);

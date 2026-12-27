@@ -205,7 +205,7 @@ private:
     bool shownFactory_ = false;
 
     // the instruments at the left, the loaded one's header and level
-    std::unique_ptr<juce::Component> browser_, meter_;
+    std::unique_ptr<juce::Component> browser_, meter_, cpuMeter_;
 
     // voicing
     std::map<juce::String, std::unique_ptr<tw::Knob>> voicing_; // every voicing control; the family's are shown

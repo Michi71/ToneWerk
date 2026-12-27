@@ -392,6 +392,7 @@ void PluginProcessor::updateEffects()
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
+    const auto blockStart = juce::Time::getHighResolutionTicks();
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
     keyboardState_.processNextMidiBuffer (midi, 0, n, true);
@@ -503,6 +504,14 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     meterLeft_.store (juce::jmax (meterLeft_.load (std::memory_order_relaxed), peakLeft), std::memory_order_relaxed);
     meterRight_.store (juce::jmax (meterRight_.load (std::memory_order_relaxed), mono ? peakLeft : peakRight), std::memory_order_relaxed);
     meterLimiter_.store (juce::jmin (meterLimiter_.load (std::memory_order_relaxed), limiter_.takeMinGain()), std::memory_order_relaxed);
+
+    // CPU load: elapsed time as a fraction of the block's real-time budget; smoothed with a ~300 ms release
+    const double elapsed = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - blockStart);
+    const double budget = n / hostRate_.load (std::memory_order_relaxed);
+    const float load = float (juce::jlimit (0.0, 2.0, elapsed / budget)); // cap at 200% (overrun)
+    const float prev = cpuLoad_.load (std::memory_order_relaxed);
+    cpuLoad_.store (load > prev ? load : prev * 0.995f + load * 0.005f, std::memory_order_relaxed); // fast attack, slow release
+
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
         buffer.clear (ch, 0, n);
 }
@@ -510,6 +519,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 PluginProcessor::OutputLevel PluginProcessor::takeOutputLevel()
 {
     return { meterLeft_.exchange (0.0f), meterRight_.exchange (0.0f), meterLimiter_.exchange (1.0f) };
+}
+
+float PluginProcessor::takeCpuLoad()
+{
+    return cpuLoad_.exchange (0.0f);
 }
 
 // --- message thread: MIDI that changes the plugin --------------------------------------------------------------------------

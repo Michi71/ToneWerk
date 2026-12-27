@@ -80,6 +80,8 @@ public:
         float left = 0.0f, right = 0.0f, limiterGain = 1.0f;
     };
     OutputLevel takeOutputLevel();
+    // the audio thread CPU load since the last call: 0..1 (1 = full block time used). One reader; message thread.
+    float takeCpuLoad();
     // the strike variation's random sequence, for repeatable tests
     void seedHumanize (uint64_t seed) { humanize_.seed (seed); }
     // true when the voice built for the current parameters plays (tests; the audio thread adopts it in processBlock)
@@ -148,6 +150,7 @@ private:
     std::atomic<bool> rebuild_ { false };
     std::atomic<int64_t> readyGeneration_ { -1 };
     std::atomic<float> meterLeft_ { 0.0f }, meterRight_ { 0.0f }, meterLimiter_ { 1.0f }; // audio -> message thread
+    std::atomic<float> cpuLoad_ { 0.0f }; // smoothed audio-thread CPU load, 0..1; written on audio thread, read on message thread
 
     // loader thread only (read under the lock or atomically)
     mutable juce::CriticalSection statusLock_;
