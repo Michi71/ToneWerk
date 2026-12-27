@@ -4,6 +4,7 @@
 #pragma once
 
 #include "LookAndFeel.h"
+#include "MidiPlayer.h"
 #include "PluginProcessor.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -184,6 +185,7 @@ private:
     bool voicingIsNeutral() const;
     void showInstrument(); // the voicing controls of the instrument's family and its keys
     void showAbout();      // a click on the name: version, licence, credits
+    void showPerformance(); // quality profiles, polyphony, CPU meter toggle
     void openDetails (int module); // the details of an effect in place of the performance row; -1 closes them
     void layoutCanvas();
     void paintCanvas (juce::Graphics&);
@@ -195,8 +197,10 @@ private:
     juce::Image background_; // the picture behind the panels (assets/background.jpg)
 
     // preset bar
-    juce::TextButton about_; // over the name in the preset bar
+    juce::TextButton about_; // over the name; opens About
+    juce::TextButton options_; // ⋯ menu: About + Performance
     juce::Component::SafePointer<juce::CallOutBox> aboutBox_;
+    juce::Component::SafePointer<juce::CallOutBox> performanceBox_;
     juce::TextButton prevPreset_, nextPreset_, savePreset_ { "Save" }, deletePreset_ { "Delete" };
     juce::ComboBox presetBox_;
     std::vector<tw::PresetManager::Entry> presetEntries_;
@@ -205,7 +209,7 @@ private:
     bool shownFactory_ = false;
 
     // the instruments at the left, the loaded one's header and level
-    std::unique_ptr<juce::Component> browser_, meter_;
+    std::unique_ptr<juce::Component> browser_, meter_, cpuMeter_;
 
     // voicing
     std::map<juce::String, std::unique_ptr<tw::Knob>> voicing_; // every voicing control; the family's are shown
@@ -223,10 +227,20 @@ private:
     static constexpr size_t kReverbSection = 7; // the last section: not dimmed by the FX switch
 
     // performance row
-    std::unique_ptr<juce::Component> humanize_, velocityCurve_, polyphony_, volume_;
+    std::unique_ptr<juce::Component> humanize_, velocityCurve_, volume_;
+
+    // CPU meter visibility (UI preference only — not a saved parameter; toggle in the about/settings panel)
+    bool cpuVisible_ = false;
 
     juce::MidiKeyboardComponent keyboard_;
     juce::String shownStatus_; // the instrument's status line, in its header
+
+    // demo player (left side of the keyboard panel)
+    MidiPlayer midiPlayer_;
+    juce::TextButton demoPlayButton_;
+    juce::Component* demoSeekBar_ = nullptr; // owned by canvas_
+    float shownProgress_ = 0.0f;
+    bool shownPlaying_ = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

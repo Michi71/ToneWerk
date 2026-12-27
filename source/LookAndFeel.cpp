@@ -36,8 +36,9 @@ LookAndFeel::LookAndFeel()
     setColour (juce::PopupMenu::highlightedTextColourId, accent);
     setColour (juce::PopupMenu::headerTextColourId, dim);
     setColour (juce::TextButton::buttonColourId, knob);
+    setColour (juce::TextButton::buttonOnColourId, accentDim);
     setColour (juce::TextButton::textColourOffId, text);
-    setColour (juce::TextButton::textColourOnId, text);
+    setColour (juce::TextButton::textColourOnId, accent);
     setColour (juce::ToggleButton::textColourId, text);
     setColour (juce::AlertWindow::backgroundColourId, panel);
     setColour (juce::AlertWindow::textColourId, text);
@@ -186,7 +187,7 @@ juce::Font LookAndFeel::getPopupMenuFont() { return juce::FontOptions (15.0f); }
 
 juce::Font LookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
 {
-    return juce::FontOptions (juce::jmin (14.0f, float (buttonHeight) * 0.55f)).withStyle ("Medium");
+    return juce::FontOptions (juce::jmin (32.0f, float (buttonHeight) * 0.55f)).withStyle ("Medium");
 }
 
 // the about box: a white panel with a soft shadow and a thin edge

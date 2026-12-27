@@ -194,6 +194,77 @@ private:
     int limiting_ = 0;
 };
 
+// CPU load bar: 0–100 % of the audio block budget, with an overload indicator above 100 %
+class CpuMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+{
+public:
+    explicit CpuMeter (PluginProcessor& p) : processor_ (p)
+    {
+        setTooltip ("Audio thread CPU load: time spent in processBlock as a percentage of the block's real-time budget. "
+                    "Over 100 % means the block took longer than it had — expect crackles.");
+        startTimerHz (30);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace tw::colours;
+        const bool over = load_ > 1.0f;
+        const float w = float (getWidth()), h = float (getHeight());
+
+        // CPU chip icon: a small square with pins on the sides, left of the bar
+        const float iconSize = h - 4.0f;
+        const float ix = 0.0f, iy = (h - iconSize) * 0.5f;
+        const float pinLen = 3.0f, pinGap = iconSize / 4.0f;
+        const juce::Colour iconCol = over ? hot : dim;
+        g.setColour (iconCol);
+        g.drawRoundedRectangle (ix + pinLen, iy, iconSize - pinLen * 2.0f, iconSize, 1.5f, 1.0f);
+        // top/bottom pins
+        for (int i = 1; i <= 2; ++i)
+        {
+            const float px = ix + pinLen + pinGap * float (i) - pinGap * 0.5f;
+            g.fillRect (px, iy, 1.0f, pinLen);
+            g.fillRect (px, iy + iconSize - pinLen, 1.0f, pinLen);
+        }
+        // left/right pins
+        for (int i = 1; i <= 2; ++i)
+        {
+            const float py = iy + pinGap * float (i) - pinGap * 0.5f;
+            g.fillRect (ix, py, pinLen, 1.0f);
+            g.fillRect (ix + iconSize - pinLen, py, pinLen, 1.0f);
+        }
+
+        // bar: fills the remaining width to the right of the icon
+        const float gap = 4.0f;
+        const float bx = iconSize + gap, bw = w - bx, bh = h - 4.0f, by = (h - bh) * 0.5f;
+        g.setColour (meterOff);
+        g.fillRoundedRectangle (bx, by, bw, bh, 2.0f);
+        const float fill = juce::jmin (load_, 1.0f) * bw;
+        if (fill > 0.0f)
+        {
+            g.setColour (over ? hot : (load_ > 0.75f ? juce::Colour (0xffddaa00) : accent));
+            g.fillRoundedRectangle (bx, by, fill, bh, 2.0f);
+        }
+        if (over)
+        {
+            g.setColour (hot);
+            g.fillRoundedRectangle (bx + bw - 4.0f, by, 4.0f, bh, 2.0f);
+        }
+    }
+
+private:
+    void timerCallback() override
+    {
+        const float now = processor_.takeCpuLoad();
+        const float prev = load_;
+        load_ = now > load_ ? now : load_ * 0.89f; // fast attack, slow fall (~1 s)
+        if (std::abs (load_ - prev) > 0.005f)
+            repaint();
+    }
+
+    PluginProcessor& processor_;
+    float load_ = 0.0f;
+};
+
 // a bool parameter as a labelled switch, centred in its cell
 class Switch : public juce::Component
 {
@@ -223,7 +294,10 @@ private:
 
 String familyGroup (Family f)
 {
-    return f == Family::Tines ? "TINE PIANOS" : f == Family::Reeds ? "REED PIANOS" : "HYBRID VOICES";
+    if (f == Family::Tines)  return "TINE PIANOS";
+    if (f == Family::Reeds)  return "REED PIANOS";
+    if (f == Family::Hybrid) return "HYBRID VOICES";
+    return "MODAL PIANOS";
 }
 
 // the instruments grouped by engine; a click loads one, a right click opens the MIDI learn menu of the instrument parameter
@@ -244,7 +318,7 @@ public:
     {
         const auto& all = tw::instruments();
         int groups = 0;
-        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid })
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
             groups += std::any_of (all.begin(), all.end(), [family] (const auto& i) { return i.family == family; }) ? 1 : 0;
         const float top = 54.0f, bottom = float (getHeight()) - 52.0f;
         const float natural = float (groups) * (20.0f + 16.0f) + float (all.size()) * 32.0f - 16.0f;
@@ -253,7 +327,7 @@ public:
         headers_.clear();
         rows_.clear();
         float y = top;
-        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid })
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
         {
             bool first = true;
             for (int i = 0; i < int (all.size()); ++i)
@@ -528,6 +602,199 @@ private:
     float shownValue_ = -1.0f;
     bool shownActive_ = false, open_ = false;
 };
+
+// Performance panel: profile selector + polyphony + CPU meter toggle.
+// Quality and polyphony are host/hardware settings; they live here, not in presets.
+class PerformancePanel : public juce::Component
+{
+    struct Profile
+    {
+        const char* name;
+        const char* target;
+        int         qualityIndex;
+        float       boardFTop;
+        float       stringFMax;
+        int         oversampling;
+        float       farEnd;
+        bool        horizontal, longitudinal, duplex;
+    };
+
+    static constexpr Profile kProfiles[] = {
+        { "ECONOMY", "Pi 4 - high poly",  3, 1200.0f,  4000.0f,  2, 0.0f, false, false, false },
+        { "LOW",     "Pi 4 - light",      0, 2000.0f,  6000.0f,  4, 0.0f, true,  false, false },
+        { "MEDIUM",  "Pi 5 - default",    1, 3000.0f,  8000.0f,  8, 1.0f, true,  true,  true  },
+        { "HIGH",    "Desktop",           2, 5000.0f, 16000.0f,  8, 1.0f, true,  true,  true  },
+    };
+
+public:
+    PerformancePanel (juce::AudioProcessorValueTreeState& state, bool cpuVisible,
+                      std::function<void (bool)> onCpuToggle)
+        : state_ (state), onCpuToggle_ (std::move (onCpuToggle))
+    {
+        auto* qp = dynamic_cast<juce::AudioParameterChoice*> (state.getParameter (ids::quality));
+
+        for (int i = 0; i < 4; ++i)
+        {
+            auto& b = profileButtons_[i];
+            b.setButtonText (kProfiles[i].name);
+            b.setClickingTogglesState (false);
+            b.onClick = [this, qp, i]
+            {
+                if (qp != nullptr)
+                    qp->setValueNotifyingHost (qp->convertTo0to1 (float (kProfiles[i].qualityIndex)));
+                updateSelection();
+            };
+            addAndMakeVisible (b);
+        }
+
+        customButton_.setButtonText ("CUSTOM");
+        customButton_.setClickingTogglesState (false);
+        customButton_.onClick = [this, qp]
+        {
+            if (qp != nullptr)
+                qp->setValueNotifyingHost (qp->convertTo0to1 (4.0f)); // index 4 = Custom
+            updateSelection();
+        };
+        addAndMakeVisible (customButton_);
+
+        // custom parameter controls
+        boardFTop_    = std::make_unique<NumberBar> (state, ids::customBoardFTop,    "Board ceiling (Hz)",  true);
+        stringFMax_   = std::make_unique<NumberBar> (state, ids::customStringFMax,   "String ceiling (Hz)", true);
+        oversampling_ = std::make_unique<NumberBar> (state, ids::customOversampling, "Oversampling",        true);
+        farEnd_       = std::make_unique<NumberBar> (state, ids::customFarEnd,       "Far end coupling",    true);
+        horizontal_.setButtonText   ("Horizontal");
+        longitudinal_.setButtonText ("Longitudinal");
+        duplex_.setButtonText       ("Duplex");
+        horzAttach_   = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ids::customHorizontal,   horizontal_);
+        longAttach_   = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ids::customLongitudinal, longitudinal_);
+        duplexAttach_ = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (state, ids::customDuplex,       duplex_);
+        for (auto* c : { boardFTop_.get(), stringFMax_.get(), oversampling_.get(), farEnd_.get() })
+            addAndMakeVisible (*c);
+        for (auto* c : { &horizontal_, &longitudinal_, &duplex_ })
+            addAndMakeVisible (*c);
+
+        polyphony_ = std::make_unique<ChoiceBox> (state, ids::polyphony, "Voices", true);
+        addAndMakeVisible (*polyphony_);
+
+        cpuToggle_.setClickingTogglesState (true);
+        cpuToggle_.setToggleState (cpuVisible, juce::dontSendNotification);
+        cpuToggle_.setButtonText (cpuVisible ? "Hide CPU meter" : "Show CPU meter");
+        cpuToggle_.onClick = [this]
+        {
+            const bool v = cpuToggle_.getToggleState();
+            cpuToggle_.setButtonText (v ? "Hide CPU meter" : "Show CPU meter");
+            if (onCpuToggle_) onCpuToggle_ (v);
+        };
+        addAndMakeVisible (cpuToggle_);
+
+        updateSelection();
+        setSize (480, 390);
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace tw::colours;
+        drawText (g, "PERFORMANCE", 24.0f, 18.0f, 9.0f, accent, true);
+
+        // labels for the controls (always shown)
+        const juce::Colour labelCol = selected_ == 4 ? dim : dim.withAlpha (0.5f);
+        drawText (g, "Board ceiling",   24.0f,  78.0f, 9.0f, labelCol);
+        drawText (g, "String ceiling",  24.0f, 118.0f, 9.0f, labelCol);
+        drawText (g, "Oversampling",    24.0f, 158.0f, 9.0f, labelCol);
+        drawText (g, "Far end",         24.0f, 198.0f, 9.0f, labelCol);
+        drawText (g, "Horizontal",     250.0f,  78.0f, 9.0f, labelCol);
+        drawText (g, "Longitudinal",   250.0f, 118.0f, 9.0f, labelCol);
+        drawText (g, "Duplex",         250.0f, 158.0f, 9.0f, labelCol);
+
+        // target label for profiles
+        if (selected_ >= 0 && selected_ < 4)
+            drawText (g, kProfiles[selected_].target, 24.0f, 238.0f, 9.0f, dim);
+
+        drawText (g, "POLYPHONY",  24.0f,  float (getHeight()) - 80.0f, 9.0f, accent, true);
+        drawText (g, "DISPLAY",   220.0f,  float (getHeight()) - 80.0f, 9.0f, accent, true);
+    }
+
+    void resized() override
+    {
+        for (int i = 0; i < 4; ++i)
+            profileButtons_[i].setBounds (int (24.0f + float (i) * kColW), 36, int (kColW) - 8, 28);
+        customButton_.setBounds (int (24.0f + 4.0f * kColW), 36, int (kColW) - 8, 28);
+
+        boardFTop_->setBounds    (130, 72,  100, 28);
+        stringFMax_->setBounds   (130, 112, 100, 28);
+        oversampling_->setBounds (130, 152, 100, 28);
+        farEnd_->setBounds       (130, 192, 100, 28);
+        horizontal_.setBounds   (350, 72,  100, 28);
+        longitudinal_.setBounds (350, 112, 100, 28);
+        duplex_.setBounds       (350, 152, 100, 28);
+
+        const int bottomY = getHeight() - 56;
+        polyphony_->setBounds (24, bottomY, 160, 32);
+        cpuToggle_.setBounds (220, bottomY + 4, 180, 24);
+    }
+
+private:
+    void updateSelection()
+    {
+        auto* raw = state_.getRawParameterValue (ids::quality);
+        const int cur = raw ? int (std::lround (raw->load())) : 1;
+        selected_ = -1;
+        for (int i = 0; i < 4; ++i)
+            if (kProfiles[i].qualityIndex == cur) selected_ = i;
+        if (cur == 4) selected_ = 4; // Custom
+        for (int i = 0; i < 4; ++i)
+            profileButtons_[i].setToggleState (i == selected_, juce::dontSendNotification);
+        customButton_.setToggleState (selected_ == 4, juce::dontSendNotification);
+
+        // copy profile values into custom params for display (read-only when not custom)
+        if (selected_ >= 0 && selected_ < 4)
+        {
+            const auto& p = kProfiles[selected_];
+            auto setParam = [&] (const char* id, float v)
+            {
+                if (auto* param = state_.getParameter (id))
+                    param->setValueNotifyingHost (param->convertTo0to1 (v));
+            };
+            auto setBool = [&] (const char* id, bool v)
+            {
+                if (auto* param = dynamic_cast<juce::AudioParameterBool*> (state_.getParameter (id)))
+                    param->setValueNotifyingHost (v ? 1.0f : 0.0f);
+            };
+            setParam (ids::customBoardFTop,    p.boardFTop);
+            setParam (ids::customStringFMax,   p.stringFMax);
+            setParam (ids::customOversampling, float (p.oversampling));
+            setParam (ids::customFarEnd,       p.farEnd);
+            setBool  (ids::customHorizontal,   p.horizontal);
+            setBool  (ids::customLongitudinal, p.longitudinal);
+            setBool  (ids::customDuplex,       p.duplex);
+        }
+
+        const bool custom = (selected_ == 4);
+        for (auto* c : { boardFTop_.get(), stringFMax_.get(), oversampling_.get(), farEnd_.get() })
+            c->setEnabled (custom);
+        for (auto* c : { &horizontal_, &longitudinal_, &duplex_ })
+            c->setEnabled (custom);
+
+        resized();
+        repaint();
+    }
+
+    static constexpr float kColW = 92.0f;
+
+    juce::AudioProcessorValueTreeState& state_;
+    std::function<void (bool)>          onCpuToggle_;
+    juce::TextButton                    profileButtons_[4];
+    juce::TextButton                    customButton_;
+    std::unique_ptr<ChoiceBox>          polyphony_;
+    juce::TextButton                    cpuToggle_;
+    // custom mode controls
+    std::unique_ptr<NumberBar>          boardFTop_, stringFMax_, oversampling_, farEnd_;
+    juce::ToggleButton                  horizontal_, longitudinal_, duplex_;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>
+                                        horzAttach_, longAttach_, duplexAttach_;
+    int                                 selected_ = 1;
+};
+
 // the about box: name, version, licence and credits (packaging/CREDITS.md in short), the links as buttons
 class AboutPanel : public juce::Component
 {
@@ -541,26 +808,29 @@ public:
             addAndMakeVisible (*b);
         };
         link ("Inter", "https://github.com/rsms/inter");
+        link ("OpenPiano", "https://github.com/jackhenrymillar-collab/OpenPianofull");
         link ("openwurli", "https://github.com/hal0zer0/openwurli");
         link ("JUCE", "https://juce.com");
-        setSize (420, 378);
+
+        setSize (420, 400);
     }
     void paint (juce::Graphics& g) override
     {
         using namespace tw::colours;
         drawText (g, "TONEWERK", 24.0f, 20.0f, 24.0f, text, true);
-        drawText (g, utf8 ("Physical keys  \xc2\xb7  v") + VERSION, 25.0f, 56.0f, 11.0f, dim);
-        paragraph (g, "Rhodes, reed pianos and hybrid voices from three sound engines, with an MK8 effect chain.", 84.0f, 34.0f);
-        heading (g, "LICENCE", 128.0f);
-        paragraph (g, utf8 ("GPL-3.0-or-later. Built with JUCE (AGPLv3). \xc2\xa9 2026 Michi71."), 146.0f, 20.0f);
-        heading (g, "CREDITS", 180.0f);
-        paragraph (g, "Font: Inter by Rasmus Andersson (SIL Open Font License 1.1).", 198.0f, 20.0f);
-        paragraph (g, "Background picture: generated with Nano Banana 2.1 in Figma.", 220.0f, 20.0f);
-        paragraph (g, "Wurlitzer pickup: the capacitance tables of openwurli (GPL-3.0-or-later).", 242.0f, 20.0f);
+        drawText (g, utf8 ("v") + VERSION, 25.0f, 56.0f, 11.0f, dim);
+        paragraph (g, "Rhodes, reed pianos and hybrid voices from three sound engines, with an MK8 effect chain. "
+                       "Modal piano engine based on OpenPiano by Michele Perrone and contributors (AGPLv3).", 84.0f, 46.0f);
+        heading (g, "LICENCE", 140.0f);
+        paragraph (g, utf8 ("GPL-3.0-or-later. Built with JUCE (AGPLv3). \xc2\xa9 2026 Michi71."), 158.0f, 20.0f);
+        heading (g, "CREDITS", 192.0f);
+        paragraph (g, "Font: Inter by Rasmus Andersson (SIL Open Font License 1.1).", 210.0f, 20.0f);
+        paragraph (g, "Background picture: generated with Nano Banana 2.1 in Figma.", 232.0f, 20.0f);
+        paragraph (g, "Wurlitzer pickup: the capacitance tables of openwurli (GPL-3.0-or-later).", 254.0f, 20.0f);
         paragraph (g, utf8 ("Hybrid voices, from free recordings: Lith\xe2\x80\x99s Realistic Clavinet by Lithalean/Mike77154 (CC BY 3.0), "
                              "Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), Splendid Grand Piano (public domain), "
                              "Upright Piano KW by FreePats (CC0)."),
-            264.0f, 68.0f);
+            276.0f, 68.0f);
     }
     void resized() override
     {
@@ -569,7 +839,7 @@ public:
         {
             b->setSize (10, 22);
             b->changeWidthToFitText();
-            b->setTopLeftPosition (x, getHeight() - 40);
+            b->setTopLeftPosition (x, getHeight() - 28);
             x += b->getWidth() + 14;
         }
     }
@@ -774,13 +1044,17 @@ constexpr int kPerformanceStep = 201;
 
 String familyName (Family f)
 {
-    return f == Family::Tines ? "TINE PIANO" : f == Family::Reeds ? "REED PIANO" : "HYBRID VOICE";
+    if (f == Family::Tines)  return "TINE PIANO";
+    if (f == Family::Reeds)  return "REED PIANO";
+    if (f == Family::Hybrid) return "HYBRID VOICE";
+    return "MODAL PIANO";
 }
 String familyLine (Family f)
 {
-    return f == Family::Tines   ? "Hammer, tine & tonebar. Every note, a physical system."
-           : f == Family::Reeds ? "Hammer and reed. Every note, a physical system."
-                                : "A sampled attack that crossfades into computed modes.";
+    if (f == Family::Tines)  return "Hammer, tine & tonebar. Every note, a physical system.";
+    if (f == Family::Reeds)  return "Hammer and reed. Every note, a physical system.";
+    if (f == Family::Modal)  return "Modal synthesis: 230 strings, bridge coupling, sympathetic resonance.";
+    return "A sampled attack that crossfades into computed modes.";
 }
 String familyKind (Family f) { return f == Family::Hybrid ? "SAMPLED + MODES" : "PHYSICAL MODEL"; }
 
@@ -791,15 +1065,36 @@ std::vector<std::pair<String, int>> voicingGroups (Family f)
         return { { "HAMMER", 2 }, { "TINE", 2 }, { "PICKUP", 2 }, { "RESONANCE", 2 } };
     if (f == Family::Reeds)
         return { { "HAMMER", 2 }, { "REED", 2 }, { "PICKUP", 2 }, { "DAMPER", 1 } };
+    if (f == Family::Modal)
+        return {};
     return { { "ATTACK", 1 }, { "DECAY", 1 }, { "TUNING", 2 } };
 }
 
 String noteName (int note) { return juce::MidiMessage::getMidiNoteName (note, true, true, 4); }
+
+// a transparent hit-area over the demo progress bar; a click seeks to the clicked position
+class DemoSeekBar : public juce::Component
+{
+public:
+    std::function<void (float)> onSeek;
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (onSeek && getWidth() > 0)
+            onSeek (float (e.x) / float (getWidth()));
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (onSeek && getWidth() > 0)
+            onSeek (float (juce::jlimit (0, getWidth(), e.x)) / float (getWidth()));
+    }
+};
+
 } // namespace
 
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p), processor_ (p),
-      keyboard_ (p.keyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard)
+      keyboard_ (p.keyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard),
+      midiPlayer_ (p.keyboardState())
 {
     setLookAndFeel (&lnf_);
     auto& state = p.state();
@@ -813,6 +1108,14 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     about_.setMouseCursor (juce::MouseCursor::PointingHandCursor);
     about_.onClick = [this] { showAbout(); };
     canvas_.addAndMakeVisible (about_);
+
+    // options menu: About + Performance
+    options_.setButtonText (utf8 ("\xe2\x9a\x99")); // ⚙
+    options_.setColour (juce::TextButton::buttonColourId, juce::Colours::transparentBlack);
+    options_.setTooltip ("Performance settings");
+    options_.setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    options_.onClick = [this] { showPerformance(); };
+    canvas_.addAndMakeVisible (options_);
 
     // preset bar
     prevPreset_.setButtonText (utf8 ("\xe2\x80\xb9"));
@@ -844,6 +1147,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     canvas_.addAndMakeVisible (*browser_);
     meter_ = std::make_unique<LevelMeter> (p);
     canvas_.addAndMakeVisible (*meter_);
+    cpuMeter_ = std::make_unique<CpuMeter> (p);
+    canvas_.addAndMakeVisible (*cpuMeter_);
+    cpuMeter_->setVisible (cpuVisible_);
 
     // voicing
     for (const auto& id : tw::allVoicingIds())
@@ -922,9 +1228,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     humanize_ = std::make_unique<NumberBar> (state, ids::humanize, tw::learnui::describe ("Humanize", ids::humanize, Family::Tines), true);
     velocityCurve_ = std::make_unique<NumberBar> (state, ids::velocityCurve,
         tw::learnui::describe ("Velocity", ids::velocityCurve, Family::Tines), true);
-    polyphony_ = std::make_unique<ChoiceBox> (state, ids::polyphony, "Voices", true);
     volume_ = std::make_unique<NumberBar> (state, ids::volume, tw::learnui::describe ("Master", ids::volume, Family::Tines), true);
-    for (auto* c : { humanize_.get(), velocityCurve_.get(), polyphony_.get(), volume_.get() })
+    for (auto* c : { humanize_.get(), velocityCurve_.get(), volume_.get() })
         canvas_.addAndMakeVisible (*c);
 
     // keyboard: the keys of the instrument (showInstrument)
@@ -941,6 +1246,22 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     keyboard_.setColour (juce::MidiKeyboardComponent::textLabelColourId, juce::Colour (0xff526179));
     canvas_.addAndMakeVisible (keyboard_);
 
+    // demo player button (left of the keyboard panel)
+    demoPlayButton_.setButtonText (utf8 ("\xe2\x96\xb6")); // ▶
+    demoPlayButton_.setTooltip ("Play / stop the demo");
+    demoPlayButton_.setColour (juce::TextButton::buttonColourId, tw::colours::knob);
+    demoPlayButton_.setColour (juce::TextButton::textColourOffId, tw::colours::accent);
+    demoPlayButton_.onClick = [this] {
+        midiPlayer_.togglePlayback();
+        demoPlayButton_.setButtonText (midiPlayer_.isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6")); // ■ or ▶
+    };
+    canvas_.addAndMakeVisible (demoPlayButton_);
+
+    auto* seekBar = new DemoSeekBar();
+    seekBar->onSeek = [this] (float pos) { midiPlayer_.seek (pos); };
+    seekBar->setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    canvas_.addAndMakeVisible (seekBar);
+    demoSeekBar_ = seekBar;
 
     // the design scaled to the window, in its proportions
     setResizable (true, true);
@@ -955,9 +1276,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
 PluginEditor::~PluginEditor()
 {
-    // an open about box goes with the editor; it belongs to its modal callback, so it is dismissed, not deleted
     if (aboutBox_ != nullptr)
         aboutBox_->dismiss();
+    if (performanceBox_ != nullptr)
+        performanceBox_->dismiss();
     setLookAndFeel (nullptr);
 }
 
@@ -997,7 +1319,6 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     g.fillRect (1040, 24, 1, 32);
     drawText (g, "TONEWERK", 24.0f, 16.0f, 27.0f, text, true);
     drawText (g, String ("v") + VERSION, 25.0f, 54.0f, 9.0f, dim); // the version under the name
-    drawText (g, "PHYSICAL KEYS", 205.0f, 30.0f, 10.0f, dim);
     g.setColour (field);
     g.fillRoundedRectangle (342.0f, 17.0f, 438.0f, 46.0f, 6.0f);
     drawText (g, "PRESET", 358.0f, 23.0f, 9.0f, dim, true);
@@ -1064,9 +1385,9 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     const auto p = kPerformancePanel.toFloat();
     if (openModule_ < 0) // else the details of an effect lie over the row
     {
-    const char* labels[] { "HUMANIZE", "VELOCITY", "VOICES", "MIDI LEARN", "MASTER" };
-    const char* notes[] { "Per-strike variation", "Velocity curve", "Polyphony limit", "Assign any available CC", "Post-FX output" };
-    for (int k = 0; k < 5; ++k)
+    const char* labels[] { "HUMANIZE", "VELOCITY", "MIDI LEARN", "MASTER" };
+    const char* notes[] { "Per-strike variation", "Velocity curve", "Assign any available CC", "Post-FX output" };
+    for (int k = 0; k < 4; ++k)
     {
         const float x = p.getX() + 20.0f + float (k * kPerformanceStep);
         drawText (g, labels[k], x, p.getY() + 16.0f, 9.0f, dim, true);
@@ -1077,7 +1398,7 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
             g.fillRect (x - 21.0f, p.getY() + 18.0f, 1.0f, 76.0f);
         }
     }
-    drawText (g, "Right-click a control", p.getX() + 20.0f + float (3 * kPerformanceStep), p.getY() + 44.0f, 13.0f, text);
+    drawText (g, "Right-click a control", p.getX() + 20.0f + float (2 * kPerformanceStep), p.getY() + 44.0f, 13.0f, text);
     }
 
     // keyboard
@@ -1090,12 +1411,31 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
             k.getY() + 34.0f, 12.0f, text);
     drawText (g, String (shownKeys_.second - shownKeys_.first + 1) + " keys", k.getX() + 16.0f, k.getY() + 52.0f, 10.0f, dim);
 
+    // demo player area
+    {
+        const float px = k.getX() + 16.0f;
+        const float py = k.getY();
+        drawText (g, "DEMO", px, py + 68.0f, 9.0f, dim, true);
+
+        // progress bar: 98 px wide, 6 px tall, below the button
+        const juce::Rectangle<float> barBg (px, py + 122.0f, 98.0f, 6.0f);
+        g.setColour (tw::colours::panelEdge);
+        g.fillRoundedRectangle (barBg, 3.0f);
+        const float progress = midiPlayer_.getProgress();
+        if (progress > 0.0f)
+        {
+            g.setColour (tw::colours::accent);
+            g.fillRoundedRectangle (barBg.withWidth (barBg.getWidth() * progress), 3.0f);
+        }
+    }
+
 }
 
 void PluginEditor::layoutCanvas()
 {
     using R = juce::Rectangle<int>;
-    about_.setBounds (18, 12, 172, 58);
+    about_.setBounds (18, 12, 176, 58);
+    options_.setBounds (200, 16, 136, 48);
     presetBox_.setBounds (352, 34, 424, 26);
     prevPreset_.setBounds (790, 20, 36, 40);
     nextPreset_.setBounds (832, 20, 36, 40);
@@ -1106,6 +1446,8 @@ void PluginEditor::layoutCanvas()
 
     browser_->setBounds (24, 104, 220, 610);
     meter_->setBounds (kHeaderPanel.getRight() - 258, kHeaderPanel.getY() + 6, 238, 92);
+    // bottom of header, x-aligned with the badge, stopping before the Output meter
+    cpuMeter_->setBounds (kHeaderPanel.getX() + 593, kHeaderPanel.getBottom() - 22, 155, 14);
 
     // voicing: the family's controls in a row, 125 wide at most
     resetVoicing_.setBounds (kVoicingPanel.getRight() - 150, kVoicingPanel.getY() + 11, 140, 28);
@@ -1121,12 +1463,11 @@ void PluginEditor::layoutCanvas()
     for (auto& s : fxSections_)
         s->setBounds (kPerformancePanel);
 
-    // performance row
+    // performance row: humanize, velocity curve, polyphony (from panel), master
     auto cell = [] (int k) { return R (kPerformancePanel.getX() + 16 + k * kPerformanceStep, kPerformancePanel.getY() + 38, 160, 32); };
     humanize_->setBounds (cell (0));
     velocityCurve_->setBounds (cell (1));
-    polyphony_->setBounds (cell (2));
-    volume_->setBounds (cell (4));
+    volume_->setBounds (cell (3));
 
     // keyboard: the keys of the instrument over the width
     const R keys (kKeyboardPanel.getX() + 134, kKeyboardPanel.getY() + 12, kKeyboardPanel.getWidth() - 146, kKeyboardPanel.getHeight() - 24);
@@ -1137,6 +1478,13 @@ void PluginEditor::layoutCanvas()
     keyboard_.setKeyWidth (float (keys.getWidth()) / float (juce::jmax (1, whiteKeys)));
     keyboard_.setBlackNoteLengthProportion (0.6f);
 
+    // demo player: 130 px wide area to the left of the keys
+    // "DEMO" label is painted in paintCanvas; play button and progress bar as components
+    const int px = kKeyboardPanel.getX() + 16;
+    const int py = kKeyboardPanel.getY();
+    demoPlayButton_.setBounds (px, py + 86, 50, 28);
+    if (demoSeekBar_ != nullptr)
+        demoSeekBar_->setBounds (px, py + 122, 98, 14); // slightly taller than the 6 px bar for easier clicking
 }
 
 void PluginEditor::openDetails (int module)
@@ -1147,7 +1495,7 @@ void PluginEditor::openDetails (int module)
         fxSections_[i]->setVisible (int (i) == openModule_);
         static_cast<FxModule&> (*fxModules_[i]).setOpen (int (i) == openModule_);
     }
-    for (auto* c : { humanize_.get(), velocityCurve_.get(), polyphony_.get(), volume_.get() })
+    for (auto* c : { humanize_.get(), velocityCurve_.get(), volume_.get() })
         c->setVisible (openModule_ < 0);
     canvas_.repaint(); // the labels of the performance row
     // keyboard focus only while the details are open (Escape closes them); otherwise the host keeps its keys
@@ -1160,8 +1508,19 @@ void PluginEditor::openDetails (int module)
 
 void PluginEditor::showAbout()
 {
-    // inside the editor: the editor's look, and closed with it (the destructor)
-    aboutBox_ = &juce::CallOutBox::launchAsynchronously (std::make_unique<AboutPanel>(), getLocalArea (&about_, about_.getLocalBounds()), this);
+    aboutBox_ = &juce::CallOutBox::launchAsynchronously (
+        std::make_unique<AboutPanel>(),
+        getLocalArea (&about_, about_.getLocalBounds()), this);
+}
+
+void PluginEditor::showPerformance()
+{
+    performanceBox_ = &juce::CallOutBox::launchAsynchronously (
+        std::make_unique<PerformancePanel> (processor_.state(), cpuVisible_, [this] (bool visible) {
+            cpuVisible_ = visible;
+            cpuMeter_->setVisible (visible);
+        }),
+        getLocalArea (&options_, options_.getLocalBounds()), this);
 }
 
 void PluginEditor::showInstrument()
@@ -1204,6 +1563,17 @@ void PluginEditor::timerCallback()
     for (size_t i = 0; i < fxSections_.size(); ++i)
     {
         fxSections_[i]->setBypassed (!fx && i != kReverbSection);
+    }
+
+    // advance demo playback and repaint the keyboard panel when progress changes
+    midiPlayer_.tick();
+    const float progress = midiPlayer_.getProgress();
+    const bool playing = midiPlayer_.isPlaying();
+    if (std::abs (progress - shownProgress_) > 0.001f || playing != shownPlaying_)
+    {
+        shownProgress_ = progress;
+        shownPlaying_ = playing;
+        canvas_.repaint (kKeyboardPanel);
     }
 
     auto& presets = processor_.presets();
