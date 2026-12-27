@@ -4,7 +4,6 @@
 #pragma once
 
 #include "LookAndFeel.h"
-#include "MidiPlayer.h"
 #include "PluginProcessor.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -209,7 +208,7 @@ private:
     bool shownFactory_ = false;
 
     // the instruments at the left, the loaded one's header and level
-    std::unique_ptr<juce::Component> browser_, meter_, cpuMeter_;
+    std::unique_ptr<juce::Component> browser_, meter_;
 
     // voicing
     std::map<juce::String, std::unique_ptr<tw::Knob>> voicing_; // every voicing control; the family's are shown
@@ -234,13 +233,6 @@ private:
 
     juce::MidiKeyboardComponent keyboard_;
     juce::String shownStatus_; // the instrument's status line, in its header
-
-    // demo player (left side of the keyboard panel)
-    MidiPlayer midiPlayer_;
-    juce::TextButton demoPlayButton_;
-    juce::Component* demoSeekBar_ = nullptr; // owned by canvas_
-    float shownProgress_ = 0.0f;
-    bool shownPlaying_ = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

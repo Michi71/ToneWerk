@@ -195,77 +195,6 @@ private:
     int limiting_ = 0;
 };
 
-// CPU load bar: 0–100 % of the audio block budget, with an overload indicator above 100 %
-class CpuMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
-{
-public:
-    explicit CpuMeter (PluginProcessor& p) : processor_ (p)
-    {
-        setTooltip ("Audio thread CPU load: time spent in processBlock as a percentage of the block's real-time budget. "
-                    "Over 100 % means the block took longer than it had — expect crackles.");
-        startTimerHz (30);
-    }
-
-    void paint (juce::Graphics& g) override
-    {
-        using namespace tw::colours;
-        const bool over = load_ > 1.0f;
-        const float w = float (getWidth()), h = float (getHeight());
-
-        // CPU chip icon: a small square with pins on the sides, left of the bar
-        const float iconSize = h - 4.0f;
-        const float ix = 0.0f, iy = (h - iconSize) * 0.5f;
-        const float pinLen = 3.0f, pinGap = iconSize / 4.0f;
-        const juce::Colour iconCol = over ? hot : dim;
-        g.setColour (iconCol);
-        g.drawRoundedRectangle (ix + pinLen, iy, iconSize - pinLen * 2.0f, iconSize, 1.5f, 1.0f);
-        // top/bottom pins
-        for (int i = 1; i <= 2; ++i)
-        {
-            const float px = ix + pinLen + pinGap * float (i) - pinGap * 0.5f;
-            g.fillRect (px, iy, 1.0f, pinLen);
-            g.fillRect (px, iy + iconSize - pinLen, 1.0f, pinLen);
-        }
-        // left/right pins
-        for (int i = 1; i <= 2; ++i)
-        {
-            const float py = iy + pinGap * float (i) - pinGap * 0.5f;
-            g.fillRect (ix, py, pinLen, 1.0f);
-            g.fillRect (ix + iconSize - pinLen, py, pinLen, 1.0f);
-        }
-
-        // bar: fills the remaining width to the right of the icon
-        const float gap = 4.0f;
-        const float bx = iconSize + gap, bw = w - bx, bh = h - 4.0f, by = (h - bh) * 0.5f;
-        g.setColour (meterOff);
-        g.fillRoundedRectangle (bx, by, bw, bh, 2.0f);
-        const float fill = juce::jmin (load_, 1.0f) * bw;
-        if (fill > 0.0f)
-        {
-            g.setColour (over ? hot : (load_ > 0.75f ? juce::Colour (0xffddaa00) : accent));
-            g.fillRoundedRectangle (bx, by, fill, bh, 2.0f);
-        }
-        if (over)
-        {
-            g.setColour (hot);
-            g.fillRoundedRectangle (bx + bw - 4.0f, by, 4.0f, bh, 2.0f);
-        }
-    }
-
-private:
-    void timerCallback() override
-    {
-        const float now = processor_.takeCpuLoad();
-        const float prev = load_;
-        load_ = now > load_ ? now : load_ * 0.89f; // fast attack, slow fall (~1 s)
-        if (std::abs (load_ - prev) > 0.005f)
-            repaint();
-    }
-
-    PluginProcessor& processor_;
-    float load_ = 0.0f;
-};
-
 // a bool parameter as a labelled switch, centred in its cell
 class Switch : public juce::Component
 {
@@ -1067,29 +996,11 @@ std::vector<std::pair<String, int>> voicingGroups (Family f)
 
 String noteName (int note) { return juce::MidiMessage::getMidiNoteName (note, true, true, 4); }
 
-// a transparent hit-area over the demo progress bar; a click seeks to the clicked position
-class DemoSeekBar : public juce::Component
-{
-public:
-    std::function<void (float)> onSeek;
-    void mouseDown (const juce::MouseEvent& e) override
-    {
-        if (onSeek && getWidth() > 0)
-            onSeek (float (e.x) / float (getWidth()));
-    }
-    void mouseDrag (const juce::MouseEvent& e) override
-    {
-        if (onSeek && getWidth() > 0)
-            onSeek (float (juce::jlimit (0, getWidth(), e.x)) / float (getWidth()));
-    }
-};
-
 } // namespace
 
 PluginEditor::PluginEditor (PluginProcessor& p)
     : AudioProcessorEditor (&p), processor_ (p),
-      keyboard_ (p.keyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard),
-      midiPlayer_ (p.keyboardState())
+      keyboard_ (p.keyboardState(), juce::MidiKeyboardComponent::horizontalKeyboard)
 {
     setLookAndFeel (&lnf_);
     auto& state = p.state();
@@ -1142,9 +1053,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     canvas_.addAndMakeVisible (*browser_);
     meter_ = std::make_unique<LevelMeter> (p);
     canvas_.addAndMakeVisible (*meter_);
-    cpuMeter_ = std::make_unique<CpuMeter> (p);
-    canvas_.addAndMakeVisible (*cpuMeter_);
-    cpuMeter_->setVisible (cpuVisible_);
 
     // voicing
     for (const auto& id : tw::allVoicingIds())
@@ -1241,23 +1149,6 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     keyboard_.setColour (juce::MidiKeyboardComponent::shadowColourId, juce::Colours::transparentBlack);
     keyboard_.setColour (juce::MidiKeyboardComponent::textLabelColourId, juce::Colour (0xff526179));
     canvas_.addAndMakeVisible (keyboard_);
-
-    // demo player button (left of the keyboard panel)
-    demoPlayButton_.setButtonText (utf8 ("\xe2\x96\xb6")); // ▶
-    demoPlayButton_.setTooltip ("Play / stop the demo");
-    demoPlayButton_.setColour (juce::TextButton::buttonColourId, tw::colours::knob);
-    demoPlayButton_.setColour (juce::TextButton::textColourOffId, tw::colours::accent);
-    demoPlayButton_.onClick = [this] {
-        midiPlayer_.togglePlayback();
-        demoPlayButton_.setButtonText (midiPlayer_.isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6")); // ■ or ▶
-    };
-    canvas_.addAndMakeVisible (demoPlayButton_);
-
-    auto* seekBar = new DemoSeekBar();
-    seekBar->onSeek = [this] (float pos) { midiPlayer_.seek (pos); };
-    seekBar->setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    canvas_.addAndMakeVisible (seekBar);
-    demoSeekBar_ = seekBar;
 
     // the design scaled to the window, in its proportions
     setResizable (true, true);
@@ -1408,24 +1299,6 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
             k.getY() + 34.0f, 12.0f, text);
     drawText (g, String (shownKeys_.second - shownKeys_.first + 1) + " keys", k.getX() + 16.0f, k.getY() + 52.0f, 10.0f, dim);
 
-    // demo player area
-    {
-        const float px = k.getX() + 16.0f;
-        const float py = k.getY();
-        drawText (g, "DEMO", px, py + 68.0f, 9.0f, dim, true);
-
-        // progress bar: 98 px wide, 6 px tall, below the button
-        const juce::Rectangle<float> barBg (px, py + 122.0f, 98.0f, 6.0f);
-        g.setColour (tw::colours::panelEdge);
-        g.fillRoundedRectangle (barBg, 3.0f);
-        const float progress = midiPlayer_.getProgress();
-        if (progress > 0.0f)
-        {
-            g.setColour (tw::colours::accent);
-            g.fillRoundedRectangle (barBg.withWidth (barBg.getWidth() * progress), 3.0f);
-        }
-    }
-
 }
 
 void PluginEditor::layoutCanvas()
@@ -1443,8 +1316,6 @@ void PluginEditor::layoutCanvas()
 
     browser_->setBounds (24, 104, 220, 610);
     meter_->setBounds (kHeaderPanel.getRight() - 258, kHeaderPanel.getY() + 6, 238, 92);
-    // bottom of header, x-aligned with the badge, stopping before the Output meter
-    cpuMeter_->setBounds (kHeaderPanel.getX() + 593, kHeaderPanel.getBottom() - 22, 155, 14);
 
     // voicing: the family's controls in a row, 125 wide at most
     resetVoicing_.setBounds (kVoicingPanel.getRight() - 150, kVoicingPanel.getY() + 11, 140, 28);
@@ -1476,13 +1347,6 @@ void PluginEditor::layoutCanvas()
     keyboard_.setKeyWidth (float (keys.getWidth()) / float (juce::jmax (1, whiteKeys)));
     keyboard_.setBlackNoteLengthProportion (0.6f);
 
-    // demo player: 130 px wide area to the left of the keys
-    // "DEMO" label is painted in paintCanvas; play button and progress bar as components
-    const int px = kKeyboardPanel.getX() + 16;
-    const int py = kKeyboardPanel.getY();
-    demoPlayButton_.setBounds (px, py + 86, 50, 28);
-    if (demoSeekBar_ != nullptr)
-        demoSeekBar_->setBounds (px, py + 122, 98, 14); // slightly taller than the 6 px bar for easier clicking
 }
 
 void PluginEditor::openDetails (int module)
@@ -1516,7 +1380,6 @@ void PluginEditor::showPerformance()
     performanceBox_ = &juce::CallOutBox::launchAsynchronously (
         std::make_unique<PerformancePanel> (processor_.state(), cpuVisible_, [this] (bool visible) {
             cpuVisible_ = visible;
-            cpuMeter_->setVisible (visible);
         }),
         getLocalArea (&options_, options_.getLocalBounds()), this);
 }
@@ -1561,17 +1424,6 @@ void PluginEditor::timerCallback()
     for (size_t i = 0; i < fxSections_.size(); ++i)
     {
         fxSections_[i]->setBypassed (!fx && i != kReverbSection);
-    }
-
-    // advance demo playback and repaint the keyboard panel when progress changes
-    midiPlayer_.tick();
-    const float progress = midiPlayer_.getProgress();
-    const bool playing = midiPlayer_.isPlaying();
-    if (std::abs (progress - shownProgress_) > 0.001f || playing != shownPlaying_)
-    {
-        shownProgress_ = progress;
-        shownPlaying_ = playing;
-        canvas_.repaint (kKeyboardPanel);
     }
 
     auto& presets = processor_.presets();
