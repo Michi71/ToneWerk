@@ -2,14 +2,16 @@
 // SPDX-FileCopyrightText: 2026 jhordies
 // MidiPlayer.h - demo MIDI file playback injected into processBlock for sample-accurate timing
 //
-// The editor controls playback (play/stop/seek/song) via atomics. The processor calls fillMidiBuffer()
-// once per processBlock to inject due events — note-on/off, program changes, pedal — at their exact
-// sample positions. No allocation or locking occurs on the audio thread.
+// All songs are loaded once in the constructor (message thread). The editor controls playback
+// (play/stop/seek/song) via atomics. The processor calls fillMidiBuffer() once per processBlock
+// to inject due events — note-on/off, program changes, pedal — at their exact sample positions.
+// No allocation or locking occurs on the audio thread.
 #pragma once
 
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include <array>
 #include <atomic>
 
 class MidiPlayer
@@ -29,7 +31,7 @@ public:
     bool isPlaying() const { return playing_.load (std::memory_order_relaxed); }
 
     Song currentSong() const { return song_; }
-    void selectSong (Song s); // stops, loads new file, resets position
+    void selectSong (Song s); // stops, switches to new song, resets position
 
     // 0–1 progress, updated by the audio thread each block
     float getProgress() const { return progress_.load (std::memory_order_relaxed); }
@@ -44,24 +46,31 @@ public:
     void fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double sampleRate);
 
 private:
-    void loadMidi (Song s);
+    struct SongData
+    {
+        juce::MidiMessageSequence sequence;
+        double totalLengthSeconds = 0.0;
+    };
+
+    static SongData loadSong (Song s);
+    void switchToSong (Song s);  // audio thread only — no allocation
     void injectEvent (juce::MidiBuffer& midi, const juce::MidiMessage& msg, int samplePos);
     void allNotesOff (juce::MidiBuffer& midi, int samplePos);
 
-    juce::MidiMessageSequence sequence_; // all events (time in seconds), loaded on message thread
-    double totalLengthSeconds_ = 0.0;
+    std::array<SongData, kNumSongs> songs_; // loaded once in constructor, read-only on audio thread
     Song song_ = Song::ToneWerk;
 
     // shared atomics: written by message thread, read by audio thread
-    std::atomic<bool>  playing_   { false };
-    std::atomic<float> seekPos_   { -1.0f }; // -1 = no pending seek
-    std::atomic<bool>  songDirty_ { false };  // selectSong triggered a reload
+    std::atomic<bool>  playing_       { false };
+    std::atomic<float> seekPos_       { -1.0f }; // -1 = no pending seek
+    std::atomic<bool>  songDirty_     { false };  // selectSong triggered a switch
+    std::atomic<bool>  stopRequested_ { false };  // stop() without touching audio-thread state
 
     // audio-thread state (not shared)
     double currentTimeSeconds_ = 0.0;
     int    nextEventIndex_      = 0;
 
-    // message thread: pending song for reload
+    // message thread: pending song for switch
     Song pendingSong_ = Song::ToneWerk;
 
     // written by audio thread, read by message thread (UI update)

@@ -6,58 +6,64 @@
 
 MidiPlayer::MidiPlayer()
 {
-    loadMidi (Song::ToneWerk);
+    // Load all songs once on the message thread — no allocation on the audio thread.
+    for (int i = 0; i < kNumSongs; ++i)
+        songs_[size_t (i)] = loadSong (static_cast<Song> (i));
 }
 
-void MidiPlayer::loadMidi (Song s)
+MidiPlayer::SongData MidiPlayer::loadSong (Song s)
 {
     const void* data = nullptr;
     int size = 0;
-    if (s == Song::Blues)
+    switch (s)
     {
-        data = BinaryData::ToneWerkBlues_mid;
-        size = BinaryData::ToneWerkBlues_midSize;
-    }
-    else
-    {
-        data = BinaryData::ToneWerkDemo_mid;
-        size = BinaryData::ToneWerkDemo_midSize;
+        case Song::Blues:
+            data = BinaryData::ToneWerkBlues_mid;
+            size = BinaryData::ToneWerkBlues_midSize;
+            break;
+        case Song::ToneWerk:
+            data = BinaryData::ToneWerkDemo_mid;
+            size = BinaryData::ToneWerkDemo_midSize;
+            break;
     }
 
-    sequence_.clear();
-    totalLengthSeconds_ = 0.0;
-    currentTimeSeconds_ = 0.0;
-    nextEventIndex_ = 0;
-
+    SongData result;
     juce::MemoryInputStream stream (data, size_t (size), false);
     juce::MidiFile file;
     if (! file.readFrom (stream))
-        return;
+        return result;
 
     file.convertTimestampTicksToSeconds();
 
     for (int t = 0; t < file.getNumTracks(); ++t)
         if (const auto* track = file.getTrack (t))
             for (int i = 0; i < track->getNumEvents(); ++i)
-                sequence_.addEvent (track->getEventPointer (i)->message);
+                result.sequence.addEvent (track->getEventPointer (i)->message);
 
-    sequence_.sort();
-    sequence_.updateMatchedPairs();
+    result.sequence.sort();
+    result.sequence.updateMatchedPairs();
 
-    for (int i = 0; i < sequence_.getNumEvents(); ++i)
+    for (int i = 0; i < result.sequence.getNumEvents(); ++i)
     {
-        const auto& msg = sequence_.getEventPointer (i)->message;
+        const auto& msg = result.sequence.getEventPointer (i)->message;
         if (msg.isNoteOnOrOff())
-            totalLengthSeconds_ = juce::jmax (totalLengthSeconds_, msg.getTimeStamp());
+            result.totalLengthSeconds = juce::jmax (result.totalLengthSeconds, msg.getTimeStamp());
     }
-    totalLengthSeconds_ += 2.0; // tail so the last note rings out before looping
-    song_ = s;
+    result.totalLengthSeconds += 2.0; // tail so the last note rings out before looping
+    return result;
+}
+
+void MidiPlayer::switchToSong (Song s)
+{
+    currentTimeSeconds_ = 0.0;
+    nextEventIndex_      = 0;
+    song_                = s;
     progress_.store (0.0f, std::memory_order_relaxed);
 }
 
 void MidiPlayer::selectSong (Song s)
 {
-    if (s == song_ && !songDirty_.load (std::memory_order_relaxed))
+    if (s == song_ && ! songDirty_.load (std::memory_order_relaxed))
         return;
     playing_.store (false, std::memory_order_relaxed);
     pendingSong_ = s;
@@ -72,8 +78,7 @@ void MidiPlayer::play()
 void MidiPlayer::stop()
 {
     playing_.store (false, std::memory_order_relaxed);
-    // request a seek to current position to trigger allNotesOff on the audio thread
-    seekPos_.store (float (currentTimeSeconds_ / juce::jmax (totalLengthSeconds_, 1e-9)), std::memory_order_relaxed);
+    stopRequested_.store (true, std::memory_order_relaxed);
 }
 
 void MidiPlayer::togglePlayback()
@@ -91,24 +96,30 @@ void MidiPlayer::seek (float position)
 
 void MidiPlayer::fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double sampleRate)
 {
-    // handle a song change requested from the message thread
+    // handle a song switch requested from the message thread (no allocation)
     if (songDirty_.exchange (false, std::memory_order_relaxed))
     {
         allNotesOff (midi, 0);
-        loadMidi (pendingSong_);
+        switchToSong (pendingSong_);
         return;
     }
+
+    // handle a stop request (send pedal release without reading currentTimeSeconds_ on message thread)
+    if (stopRequested_.exchange (false, std::memory_order_relaxed))
+        allNotesOff (midi, 0);
 
     // handle a pending seek
     const float pendingSeek = seekPos_.exchange (-1.0f, std::memory_order_relaxed);
     if (pendingSeek >= 0.0f)
     {
         allNotesOff (midi, 0);
-        currentTimeSeconds_ = double (pendingSeek) * totalLengthSeconds_;
+        const double total = songs_[size_t (song_)].totalLengthSeconds;
+        currentTimeSeconds_ = double (pendingSeek) * total;
         nextEventIndex_ = 0;
-        for (int i = 0; i < sequence_.getNumEvents(); ++i)
+        const auto& seq = songs_[size_t (song_)].sequence;
+        for (int i = 0; i < seq.getNumEvents(); ++i)
         {
-            if (sequence_.getEventPointer (i)->message.getTimeStamp() >= currentTimeSeconds_)
+            if (seq.getEventPointer (i)->message.getTimeStamp() >= currentTimeSeconds_)
                 break;
             nextEventIndex_ = i + 1;
         }
@@ -118,33 +129,32 @@ void MidiPlayer::fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double 
     if (! playing_.load (std::memory_order_relaxed))
         return;
 
-    if (totalLengthSeconds_ <= 0.0 || sampleRate <= 0.0)
+    const auto& songData = songs_[size_t (song_)];
+    if (songData.totalLengthSeconds <= 0.0 || sampleRate <= 0.0)
         return;
 
     const double secondsPerSample = 1.0 / sampleRate;
+    const auto& seq = songData.sequence;
 
-    // inject events sample-accurately across the block
     for (int s = 0; s < numSamples; ++s)
     {
         const double t = currentTimeSeconds_ + s * secondsPerSample;
 
-        if (t >= totalLengthSeconds_)
+        if (t >= songData.totalLengthSeconds)
         {
-            // loop: inject remaining events, then restart from the top
-            while (nextEventIndex_ < sequence_.getNumEvents())
+            while (nextEventIndex_ < seq.getNumEvents())
             {
-                const auto& msg = sequence_.getEventPointer (nextEventIndex_)->message;
-                injectEvent (midi, msg, s);
+                injectEvent (midi, seq.getEventPointer (nextEventIndex_)->message, s);
                 ++nextEventIndex_;
             }
             allNotesOff (midi, s);
-            currentTimeSeconds_ = -(s + 1) * secondsPerSample; // will be advanced to 0 at end
+            currentTimeSeconds_ = -(s + 1) * secondsPerSample;
             nextEventIndex_ = 0;
         }
 
-        while (nextEventIndex_ < sequence_.getNumEvents())
+        while (nextEventIndex_ < seq.getNumEvents())
         {
-            const auto& msg = sequence_.getEventPointer (nextEventIndex_)->message;
+            const auto& msg = seq.getEventPointer (nextEventIndex_)->message;
             if (msg.getTimeStamp() > t)
                 break;
             injectEvent (midi, msg, s);
@@ -153,12 +163,11 @@ void MidiPlayer::fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double 
     }
 
     currentTimeSeconds_ += numSamples * secondsPerSample;
-    progress_.store (float (currentTimeSeconds_ / totalLengthSeconds_), std::memory_order_relaxed);
+    progress_.store (float (currentTimeSeconds_ / songData.totalLengthSeconds), std::memory_order_relaxed);
 }
 
 void MidiPlayer::injectEvent (juce::MidiBuffer& midi, const juce::MidiMessage& msg, int samplePos)
 {
-    // forward note-on/off, program changes, and pedal CCs (sustain 64, sostenuto 66, soft 67)
     if (msg.isNoteOnOrOff() || msg.isProgramChange()
         || (msg.isController() && (msg.getControllerNumber() == 64
                                    || msg.getControllerNumber() == 66
@@ -171,5 +180,10 @@ void MidiPlayer::injectEvent (juce::MidiBuffer& midi, const juce::MidiMessage& m
 void MidiPlayer::allNotesOff (juce::MidiBuffer& midi, int samplePos)
 {
     for (int ch = 1; ch <= 16; ++ch)
+    {
         midi.addEvent (juce::MidiMessage::allNotesOff (ch), samplePos);
+        midi.addEvent (juce::MidiMessage::controllerEvent (ch, 64, 0), samplePos); // sustain off
+        midi.addEvent (juce::MidiMessage::controllerEvent (ch, 66, 0), samplePos); // sostenuto off
+        midi.addEvent (juce::MidiMessage::controllerEvent (ch, 67, 0), samplePos); // soft pedal off
+    }
 }

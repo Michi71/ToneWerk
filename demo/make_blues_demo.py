@@ -121,7 +121,6 @@ mid.tracks.append(track)
 
 track.append(MetaMessage('track_name', name='Rhodes Blues Demo', time=0))
 track.append(MetaMessage('set_tempo', tempo=mido.bpm2tempo(BPM), time=0))
-track.append(Message('program_change', program=4, time=0))
 
 events.sort(key=lambda e: (e[0], e[1]))
 last_tick = 0
@@ -132,6 +131,6 @@ for tick, _, msg in events:
 
 track.append(MetaMessage('end_of_track', time=480))
 
-out = os.path.join(os.path.dirname(__file__), "ToneWerk-Demo.mid")
+out = os.path.join(os.path.dirname(__file__), "ToneWerk-Blues.mid")
 mid.save(out)
 print(f"Saved {out} ({BPM} BPM, {len(events)} MIDI events)")

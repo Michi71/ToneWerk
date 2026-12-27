@@ -234,8 +234,8 @@ private:
 
     // demo player (left side of the keyboard panel)
     juce::TextButton demoPlayButton_;
-    juce::TextButton demoSongButton_; // toggles between Demo and Blues
-    juce::Component* demoSeekBar_ = nullptr; // owned by canvas_ (non-owning observer)
+    juce::TextButton demoSongButton_; // cycles through all songs
+    std::unique_ptr<juce::Component> demoSeekBar_;
     float shownProgress_ = 0.0f;
     bool shownPlaying_ = false;
 

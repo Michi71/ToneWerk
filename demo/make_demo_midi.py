@@ -304,11 +304,11 @@ PRESETS = [
     ("Salamander Grand", grand_swell),
     ("Upright Piano", upright_tune),
     # modal piano presets (must match the order in PresetManager.cpp)
-    ("Concert Grand", concert_grand_phrase),
-    ("Soft Felt Grand", soft_felt_phrase),
-    ("Bright Hammers", bright_hammers_phrase),
-    ("Gentle Touch Grand", gentle_touch_phrase),
-    ("Quick Dampers", quick_dampers_phrase),
+    ("Concert Grand",      concert_grand_phrase,   36),
+    ("Soft Felt Grand",    soft_felt_phrase,        37),
+    ("Bright Hammers",     bright_hammers_phrase,   38),
+    ("Gentle Touch Grand", gentle_touch_phrase,     39),
+    ("Quick Dampers",      quick_dampers_phrase,    40),
 ]
 LEAD_BARS = 1   # the switch: program change, then silence while the instrument is built
 MUSIC_BARS = 4
@@ -322,12 +322,14 @@ def main(path):
     t.meta(0, 0x58, bytes([4, 2, 24, 8]))
     t.meta(0, 0x03, b"ToneWerk demo")
     segment = (LEAD_BARS + MUSIC_BARS + TAIL_BARS) * BAR
-    for i, (name, phrase) in enumerate(PRESETS):
+    for i, entry in enumerate(PRESETS):
+        name, phrase = entry[0], entry[1]
+        program = entry[2] if len(entry) > 2 else i
         s0 = i * segment
         t.meta(s0, 0x06, name.encode())          # marker
         t.cc(s0, 64, 0)
         t.add(s0, [0xB0, 123, 0], 0)             # all notes off before the switch
-        t.program(s0 + 10, i)
+        t.program(s0 + 10, program)
         phrase(t, s0 + LEAD_BARS * BAR)
     end = len(PRESETS) * segment
     t.cc(end, 64, 0)

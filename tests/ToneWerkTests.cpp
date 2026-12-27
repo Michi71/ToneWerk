@@ -1819,3 +1819,54 @@ TEST_CASE ("The demo player forwards program changes and sustain pedal to the pl
     CHECK (sawSustainOn);
     CHECK (sawSustainOff);
 }
+
+TEST_CASE ("The demo player releases the pedal when stopped while it is down", "[audio][demo]")
+{
+    // ToneWerk-Demo.mid has sustain pedal events. If the player is stopped while the pedal is down,
+    // allNotesOff must send CC64=0 so notes do not keep ringing.
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (48000.0, 512);
+    plugin.prepareToPlay (48000.0, 512);
+
+    plugin.midiPlayer().play();
+
+    // advance until we see a sustain-on event, then stop immediately
+    juce::AudioBuffer<float> buf (2, 512);
+    bool stoppedAfterPedalDown = false;
+    const int blocks = int (48000.0 * 30.0 / 512);
+    for (int b = 0; b < blocks; ++b)
+    {
+        juce::MidiBuffer midi;
+        buf.clear();
+        plugin.processBlock (buf, midi);
+
+        bool pedalOn = false;
+        for (const auto meta : midi)
+        {
+            const auto msg = meta.getMessage();
+            if (msg.isController() && msg.getControllerNumber() == 64 && msg.getControllerValue() >= 64)
+                pedalOn = true;
+        }
+
+        if (pedalOn && !stoppedAfterPedalDown)
+        {
+            plugin.midiPlayer().stop();
+            stoppedAfterPedalDown = true;
+            continue; // process one more block to receive the pedal release
+        }
+
+        if (stoppedAfterPedalDown)
+        {
+            bool sawPedalRelease = false;
+            for (const auto meta : midi)
+            {
+                const auto msg = meta.getMessage();
+                if (msg.isController() && msg.getControllerNumber() == 64 && msg.getControllerValue() == 0)
+                    sawPedalRelease = true;
+            }
+            CHECK (sawPedalRelease);
+            break;
+        }
+    }
+    CHECK (stoppedAfterPedalDown); // sanity: we did find a pedal-down block
+}

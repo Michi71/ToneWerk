@@ -1157,7 +1157,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     canvas_.addAndMakeVisible (keyboard_);
 
     // demo player button (left of the keyboard panel)
-    demoPlayButton_.setButtonText (utf8 ("\xe2\x96\xb6")); // ▶
+    demoPlayButton_.setButtonText (processor_.midiPlayer().isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6")); // ■ or ▶
     demoPlayButton_.setTooltip ("Play / stop the demo");
     demoPlayButton_.setColour (juce::TextButton::buttonColourId, tw::colours::knob);
     demoPlayButton_.setColour (juce::TextButton::textColourOffId, tw::colours::accent);
@@ -1183,11 +1183,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     };
     canvas_.addAndMakeVisible (demoSongButton_);
 
-    auto seekBar = std::make_unique<DemoSeekBar>();
-    seekBar->onSeek = [this] (float pos) { processor_.midiPlayer().seek (pos); };
-    seekBar->setMouseCursor (juce::MouseCursor::PointingHandCursor);
-    demoSeekBar_ = seekBar.get();
-    canvas_.addAndMakeVisible (seekBar.release());
+    demoSeekBar_ = std::make_unique<DemoSeekBar>();
+    static_cast<DemoSeekBar*> (demoSeekBar_.get())->onSeek = [this] (float pos) { processor_.midiPlayer().seek (pos); };
+    demoSeekBar_->setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    canvas_.addAndMakeVisible (demoSeekBar_.get());
     // the design scaled to the window, in its proportions
     setResizable (true, true);
     setResizeLimits (tw::Canvas::kWidth * 3 / 4, tw::Canvas::kHeight * 3 / 4, tw::Canvas::kWidth * 3 / 2, tw::Canvas::kHeight * 3 / 2);
