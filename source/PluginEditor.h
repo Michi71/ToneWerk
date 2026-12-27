@@ -227,7 +227,7 @@ private:
     static constexpr size_t kReverbSection = 7; // the last section: not dimmed by the FX switch
 
     // performance row
-    std::unique_ptr<juce::Component> humanize_, velocityCurve_, volume_;
+    std::unique_ptr<juce::Component> humanize_, velocityCurve_, polyphony_, volume_;
 
     // CPU meter visibility (UI preference only — not a saved parameter; toggle in the about/settings panel)
     bool cpuVisible_ = false;

@@ -673,9 +673,6 @@ public:
         for (auto* c : { &horizontal_, &longitudinal_, &duplex_ })
             addAndMakeVisible (*c);
 
-        polyphony_ = std::make_unique<ChoiceBox> (state, ids::polyphony, "Voices", true);
-        addAndMakeVisible (*polyphony_);
-
         cpuToggle_.setClickingTogglesState (true);
         cpuToggle_.setToggleState (cpuVisible, juce::dontSendNotification);
         cpuToggle_.setButtonText (cpuVisible ? "Hide CPU meter" : "Show CPU meter");
@@ -709,8 +706,7 @@ public:
         if (selected_ >= 0 && selected_ < 4)
             drawText (g, kProfiles[selected_].target, 24.0f, 238.0f, 9.0f, dim);
 
-        drawText (g, "POLYPHONY",  24.0f,  float (getHeight()) - 80.0f, 9.0f, accent, true);
-        drawText (g, "DISPLAY",   220.0f,  float (getHeight()) - 80.0f, 9.0f, accent, true);
+        drawText (g, "DISPLAY",   24.0f,  float (getHeight()) - 80.0f, 9.0f, accent, true);
     }
 
     void resized() override
@@ -728,8 +724,7 @@ public:
         duplex_.setBounds       (350, 152, 100, 28);
 
         const int bottomY = getHeight() - 56;
-        polyphony_->setBounds (24, bottomY, 160, 32);
-        cpuToggle_.setBounds (220, bottomY + 4, 180, 24);
+        cpuToggle_.setBounds (24, bottomY + 4, 180, 24);
     }
 
 private:
@@ -785,7 +780,6 @@ private:
     std::function<void (bool)>          onCpuToggle_;
     juce::TextButton                    profileButtons_[4];
     juce::TextButton                    customButton_;
-    std::unique_ptr<ChoiceBox>          polyphony_;
     juce::TextButton                    cpuToggle_;
     // custom mode controls
     std::unique_ptr<NumberBar>          boardFTop_, stringFMax_, oversampling_, farEnd_;
@@ -1229,7 +1223,8 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     velocityCurve_ = std::make_unique<NumberBar> (state, ids::velocityCurve,
         tw::learnui::describe ("Velocity", ids::velocityCurve, Family::Tines), true);
     volume_ = std::make_unique<NumberBar> (state, ids::volume, tw::learnui::describe ("Master", ids::volume, Family::Tines), true);
-    for (auto* c : { humanize_.get(), velocityCurve_.get(), volume_.get() })
+    polyphony_ = std::make_unique<ChoiceBox> (state, ids::polyphony, "Voices", true);
+    for (auto* c : { humanize_.get(), velocityCurve_.get(), polyphony_.get(), volume_.get() })
         canvas_.addAndMakeVisible (*c);
 
     // keyboard: the keys of the instrument (showInstrument)
@@ -1319,6 +1314,7 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
     g.fillRect (1040, 24, 1, 32);
     drawText (g, "TONEWERK", 24.0f, 16.0f, 27.0f, text, true);
     drawText (g, String ("v") + VERSION, 25.0f, 54.0f, 9.0f, dim); // the version under the name
+    drawText (g, "PHYSICAL KEYS", 205.0f, 30.0f, 10.0f, dim);
     g.setColour (field);
     g.fillRoundedRectangle (342.0f, 17.0f, 438.0f, 46.0f, 6.0f);
     drawText (g, "PRESET", 358.0f, 23.0f, 9.0f, dim, true);
@@ -1467,7 +1463,8 @@ void PluginEditor::layoutCanvas()
     auto cell = [] (int k) { return R (kPerformancePanel.getX() + 16 + k * kPerformanceStep, kPerformancePanel.getY() + 38, 160, 32); };
     humanize_->setBounds (cell (0));
     velocityCurve_->setBounds (cell (1));
-    volume_->setBounds (cell (3));
+    polyphony_->setBounds (cell (2));
+    volume_->setBounds (cell (4));
 
     // keyboard: the keys of the instrument over the width
     const R keys (kKeyboardPanel.getX() + 134, kKeyboardPanel.getY() + 12, kKeyboardPanel.getWidth() - 146, kKeyboardPanel.getHeight() - 24);
@@ -1495,7 +1492,7 @@ void PluginEditor::openDetails (int module)
         fxSections_[i]->setVisible (int (i) == openModule_);
         static_cast<FxModule&> (*fxModules_[i]).setOpen (int (i) == openModule_);
     }
-    for (auto* c : { humanize_.get(), velocityCurve_.get(), volume_.get() })
+    for (auto* c : { humanize_.get(), velocityCurve_.get(), polyphony_.get(), volume_.get() })
         c->setVisible (openModule_ < 0);
     canvas_.repaint(); // the labels of the performance row
     // keyboard focus only while the details are open (Escape closes them); otherwise the host keeps its keys
