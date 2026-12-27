@@ -1408,8 +1408,8 @@ void PluginEditor::layoutCanvas()
     // demo player: 130 px wide area to the left of the keys
     const int px = kKeyboardPanel.getX() + 16;
     const int py = kKeyboardPanel.getY();
-    demoPlayButton_.setBounds (px, py + 86, 50, 28);
-    demoSongButton_.setBounds (px + 54, py + 86, 44, 28);
+    demoPlayButton_.setBounds (px, py + 86, 32, 28);
+    demoSongButton_.setBounds (px + 36, py + 86, 62, 28);
     if (demoSeekBar_ != nullptr)
         demoSeekBar_->setBounds (px, py + 122, 98, 14); // slightly taller than the 6 px bar for easier clicking
 

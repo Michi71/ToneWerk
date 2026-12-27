@@ -4,6 +4,8 @@
 
 #include <BinaryData.h>
 
+#include <utility>
+
 MidiPlayer::MidiPlayer()
 {
     // Load all songs once on the message thread — no allocation on the audio thread.
@@ -106,7 +108,10 @@ void MidiPlayer::fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double 
 
     // handle a stop request (send pedal release without reading currentTimeSeconds_ on message thread)
     if (stopRequested_.exchange (false, std::memory_order_relaxed))
+    {
         allNotesOff (midi, 0);
+        chase_ = true;
+    }
 
     // handle a pending seek
     const float pendingSeek = seekPos_.exchange (-1.0f, std::memory_order_relaxed);
@@ -124,6 +129,7 @@ void MidiPlayer::fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double 
             nextEventIndex_ = i + 1;
         }
         progress_.store (pendingSeek, std::memory_order_relaxed);
+        chase_ = true;
     }
 
     if (! playing_.load (std::memory_order_relaxed))
@@ -132,6 +138,10 @@ void MidiPlayer::fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double 
     const auto& songData = songs_[size_t (song_)];
     if (songData.totalLengthSeconds <= 0.0 || sampleRate <= 0.0)
         return;
+
+    // only while playing: a click on the bar of the stopped player must not change the preset
+    if (std::exchange (chase_, false))
+        chase (midi);
 
     const double secondsPerSample = 1.0 / sampleRate;
     const auto& seq = songData.sequence;
@@ -150,6 +160,7 @@ void MidiPlayer::fillMidiBuffer (juce::MidiBuffer& midi, int numSamples, double 
             allNotesOff (midi, s);
             currentTimeSeconds_ = -(s + 1) * secondsPerSample;
             nextEventIndex_ = 0;
+            continue; // t is still the end of the song: the next sample is its start
         }
 
         while (nextEventIndex_ < seq.getNumEvents())
@@ -175,6 +186,28 @@ void MidiPlayer::injectEvent (juce::MidiBuffer& midi, const juce::MidiMessage& m
     {
         midi.addEvent (msg, samplePos);
     }
+}
+
+void MidiPlayer::chase (juce::MidiBuffer& midi)
+{
+    const auto& seq = songs_[size_t (song_)].sequence;
+    const juce::MidiMessage* program = nullptr;
+    std::array<const juce::MidiMessage*, 3> pedals {}; // CC64, CC66, CC67
+    for (int i = 0; i < nextEventIndex_; ++i)
+    {
+        const auto& msg = seq.getEventPointer (i)->message;
+        if (msg.isProgramChange())
+            program = &msg;
+        else if (msg.isController())
+            for (size_t k = 0; k < pedals.size(); ++k)
+                if (msg.getControllerNumber() == std::array { 64, 66, 67 }[k])
+                    pedals[k] = &msg;
+    }
+    if (program != nullptr)
+        midi.addEvent (*program, 0);
+    for (const auto* pedal : pedals)
+        if (pedal != nullptr)
+            midi.addEvent (*pedal, 0);
 }
 
 void MidiPlayer::allNotesOff (juce::MidiBuffer& midi, int samplePos)

@@ -1870,3 +1870,77 @@ TEST_CASE ("The demo player releases the pedal when stopped while it is down", "
     }
     CHECK (stoppedAfterPedalDown); // sanity: we did find a pedal-down block
 }
+
+TEST_CASE ("The demo player starts again at the end of the song", "[demo]")
+{
+    MidiPlayer player;
+    player.play();
+    player.seek (0.999f);
+    juce::MidiBuffer midi;
+    int blocks = 0;
+    float progress = 0.99f;
+    // to the block in which the song starts again: only the events of its first milliseconds, not the whole song at once
+    while (progress >= 0.5f && ++blocks < 1000)
+    {
+        midi.clear();
+        player.fillMidiBuffer (midi, 512, 48000.0);
+        progress = player.getProgress();
+    }
+    REQUIRE (blocks < 1000);
+    auto count = [&midi] {
+        int notes = 0, programs = 0;
+        for (const auto meta : midi)
+        {
+            notes += meta.getMessage().isNoteOn() ? 1 : 0;
+            programs += meta.getMessage().isProgramChange() ? 1 : 0;
+        }
+        return std::pair { notes, programs };
+    };
+    CHECK (count().first < 10);
+    CHECK (count().second <= 1);
+
+    // and it plays on: notes within the next ten seconds
+    int notes = 0;
+    for (int b = 0; b < int (10.0 * 48000.0 / 512); ++b)
+    {
+        midi.clear();
+        player.fillMidiBuffer (midi, 512, 48000.0);
+        notes += count().first;
+    }
+    CHECK (notes > 0);
+}
+
+TEST_CASE ("The demo player takes the instrument along when it seeks", "[demo]")
+{
+    MidiPlayer player;
+    juce::MidiBuffer midi;
+    midi.ensureSize (2048);
+    auto program = [&] {
+        midi.clear();
+        {
+            test::AllocationCounter counter;
+            player.fillMidiBuffer (midi, 512, 48000.0);
+            CHECK (counter.count() == 0);
+        }
+        int last = -1;
+        for (const auto meta : midi)
+            if (meta.getMessage().isProgramChange())
+                last = meta.getMessage().getProgramChangeNumber();
+        return last;
+    };
+    // the stopped player leaves the preset alone, until it plays
+    player.seek (0.78f);
+    CHECK (program() == -1);
+    player.play();
+    const int grand = program();
+    REQUIRE (grand >= 0);
+    PluginProcessor plugin;
+    CHECK (plugin.presets().factoryNames()[grand] == "Concert Grand");
+    CHECK (program() == -1); // once
+
+    // stopped and started again: the preset may have been changed meanwhile
+    player.stop();
+    CHECK (program() == -1);
+    player.play();
+    CHECK (program() == grand);
+}

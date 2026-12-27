@@ -56,6 +56,7 @@ private:
     void switchToSong (Song s);  // audio thread only — no allocation
     void injectEvent (juce::MidiBuffer& midi, const juce::MidiMessage& msg, int samplePos);
     void allNotesOff (juce::MidiBuffer& midi, int samplePos);
+    void chase (juce::MidiBuffer& midi); // the program and the pedals as they are at the current position
 
     std::array<SongData, kNumSongs> songs_; // loaded once in constructor, read-only on audio thread
     Song song_ = Song::ToneWerk;
@@ -69,6 +70,7 @@ private:
     // audio-thread state (not shared)
     double currentTimeSeconds_ = 0.0;
     int    nextEventIndex_      = 0;
+    bool   chase_               = false; // playback starts again somewhere in the song: chase() first
 
     // message thread: pending song for switch
     Song pendingSong_ = Song::ToneWerk;
