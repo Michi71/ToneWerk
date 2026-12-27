@@ -1307,7 +1307,7 @@ void PluginEditor::layoutCanvas()
     meter_->setBounds (kHeaderPanel.getRight() - 258, kHeaderPanel.getY() + 6, 238, 92);
     {
         const int gy = static_cast<InstrumentBrowser*> (browser_.get())->modalHeaderY();
-        options_.setBounds (browser_->getRight() - 39, browser_->getY() + (gy >= 0 ? gy - 16 : 0), 56, 48);
+        options_.setBounds (browser_->getRight() - 32, browser_->getY() + (gy >= 0 ? gy - 8 : 0), 32, 32);
     }
 
     // voicing: the family's controls in a row, 125 wide at most

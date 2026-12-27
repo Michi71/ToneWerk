@@ -81,6 +81,13 @@ namespace ids
     // the keys shifted by semitones, and the pitch of the whole instrument in cents (a rebuild of the instrument)
     inline constexpr const char* transpose = "transpose";
     inline constexpr const char* tune = "tune";
+    // voicing controls for the modal piano (OpenPiano); offsets from the preset base; a change rebuilds the instrument
+    inline constexpr const char* modalHammer   = "voicing_modal_hammer";    // [%] hammer hardness multiplier
+    inline constexpr const char* modalDynamics = "voicing_modal_dynamics";  // [%] velocity-to-speed curve offset
+    inline constexpr const char* modalDamper   = "voicing_modal_damper";    // [%] damper strength multiplier
+    inline constexpr const char* modalAge      = "voicing_modal_age";       // [0–1] piano wear (0 = new, 1 = old)
+    inline constexpr const char* modalRoom     = "voicing_modal_room";      // [0–1] early reflections (0 = dry)
+    inline constexpr const char* modalAction   = "voicing_modal_action";    // [0–2] key/hammer/damper mechanical noise
 } // namespace ids
 
 // The instruments: presets of the three sound engines. The index is the value of the instrument parameter (saved in projects

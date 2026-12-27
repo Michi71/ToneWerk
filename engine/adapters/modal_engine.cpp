@@ -142,8 +142,8 @@ namespace
             instrument_.reset();
         }
 
-        // mono fallback: not used by InstrumentVoice (which calls processStereo), but
-        // satisfies the pure virtual and handles any caller that only knows SoundEngine.
+        // mono fallback: OpenPiano has a native mono path (numChannels=1) that
+        // computes safetyClip(0.5*g*(L+R)) internally — use it directly.
         void process (float* out, int frames) override
         {
             const int n = std::min (frames, kMaxBlock);
@@ -258,6 +258,23 @@ std::unique_ptr<SoundEngine> createModalEngine (const Setup& setup, std::string*
     openpiano::PianoControls controls;
     if (!controlsForPreset (setup.preset, controls, error))
         return nullptr;
+
+    // Apply voicing offsets on top of the preset base values.
+    // Hammer and damper use a doubling-per-100% scale (consistent with other ToneWerk engines).
+    // Dynamics is additive (the exponent already lives around 1.0).
+    // Age and room are absolute 0–100 values scaled to 0–1.
+    // Action is an offset: 0 = preset default (actionNoise=1), ±100 maps to 0–2.
+    const Voicing& v = setup.voicing;
+    if (v.modalHammer != 0.0f)
+        controls.hammerHardness *= std::pow (2.0f, v.modalHammer / 100.0f);
+    if (v.modalDynamics != 0.0f)
+        controls.dynamicsCurve += v.modalDynamics / 100.0f;
+    if (v.modalDamper != 0.0f)
+        controls.damperStrength *= std::pow (2.0f, v.modalDamper / 100.0f);
+    controls.age  = std::clamp (v.modalAge    / 100.0f, 0.0f, 1.0f);
+    controls.room = std::clamp (v.modalRoom   / 100.0f, 0.0f, 1.0f);
+    controls.actionNoise = std::clamp (1.0f + v.modalAction / 100.0f, 0.0f, 2.0f);
+
     // trimDb from the instrument table stacks on top of the preset's outputGain
     return std::make_unique<ModalEngine> (controls, setup.trimDb, setup.maxVoices, setup.quality, setup);
 }

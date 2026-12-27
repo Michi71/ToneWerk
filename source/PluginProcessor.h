@@ -126,6 +126,8 @@ private:
     std::atomic<float>* stretch_ = nullptr;
     std::atomic<float>*hammerMass_ = nullptr, *strikePoint_ = nullptr, *gauge_ = nullptr, *pickupGap_ = nullptr,
                        *pickupOffset_ = nullptr, *tonebarDetune_ = nullptr, *damperRelease_ = nullptr;
+    std::atomic<float>* modalHammer_ = nullptr, *modalDynamics_ = nullptr, *modalDamper_ = nullptr,
+                       *modalAge_ = nullptr, *modalRoom_ = nullptr, *modalAction_ = nullptr;
     std::atomic<float>* humanizeAmount_ = nullptr;
     std::atomic<float>* polyphony_ = nullptr;
     std::atomic<float>* quality_ = nullptr;

@@ -36,5 +36,6 @@ build/
 demo/*.m4a
 demo/*.wav
 
-# local infrastructure scripts — not part of the project
+# local infrastructure scripts and notes — not part of the project
 build-on-server.sh
+server-testing.md
