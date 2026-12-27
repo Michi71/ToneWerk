@@ -424,6 +424,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
+    midiPlayer_.fillMidiBuffer (midi, n, hostRate_.load (std::memory_order_relaxed));
     keyboardState_.processNextMidiBuffer (midi, 0, n, true);
     adoptPending();
 

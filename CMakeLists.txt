@@ -68,7 +68,7 @@ target_sources(SharedCode INTERFACE ${SourceFiles})
 
 # the editor's background picture and its font, Inter (assets/README.md)
 juce_add_binary_data(ToneWerkAssets SOURCES assets/background.jpg assets/fonts/Inter-Regular.ttf assets/fonts/Inter-Medium.ttf
-    assets/fonts/Inter-SemiBold.ttf)
+    assets/fonts/Inter-SemiBold.ttf demo/ToneWerk-Demo.mid demo/ToneWerk-Blues.mid)
 set_target_properties(ToneWerkAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
 pamplejuce_xcode_prettify()

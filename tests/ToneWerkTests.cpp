@@ -1784,3 +1784,163 @@ TEST_CASE ("The editor fits any window and leaves the host its keys", "[editor]"
     CHECK (handler->getValueInterface()->getCurrentValueAsString() == juce::String (tw::instrument (after).name));
     plugin.editorBeingDeleted (editor.get());
 }
+
+TEST_CASE ("The demo player forwards program changes and sustain pedal to the plugin", "[audio][demo]")
+{
+    // ToneWerk-Demo.mid has 14 program changes and 39 sustain pedal events.
+    // Start the demo, process one second of audio, and verify those event types appear in processBlock's MIDI buffer.
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (48000.0, 512);
+    plugin.prepareToPlay (48000.0, 512);
+
+    plugin.midiPlayer().play();
+
+    bool sawProgramChange = false, sawSustainOn = false, sawSustainOff = false;
+    juce::AudioBuffer<float> buf (2, 512);
+    const int blocks = int (48000.0 * 30.0 / 512); // up to 30 seconds of the demo
+    for (int b = 0; b < blocks && !(sawProgramChange && sawSustainOn && sawSustainOff); ++b)
+    {
+        juce::MidiBuffer midi;
+        buf.clear();
+        plugin.processBlock (buf, midi);
+        for (const auto meta : midi)
+        {
+            const auto msg = meta.getMessage();
+            if (msg.isProgramChange())
+                sawProgramChange = true;
+            if (msg.isController() && msg.getControllerNumber() == 64 && msg.getControllerValue() >= 64)
+                sawSustainOn = true;
+            if (msg.isController() && msg.getControllerNumber() == 64 && msg.getControllerValue() == 0)
+                sawSustainOff = true;
+        }
+    }
+
+    CHECK (sawProgramChange);
+    CHECK (sawSustainOn);
+    CHECK (sawSustainOff);
+}
+
+TEST_CASE ("The demo player releases the pedal when stopped while it is down", "[audio][demo]")
+{
+    // ToneWerk-Demo.mid has sustain pedal events. If the player is stopped while the pedal is down,
+    // allNotesOff must send CC64=0 so notes do not keep ringing.
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (48000.0, 512);
+    plugin.prepareToPlay (48000.0, 512);
+
+    plugin.midiPlayer().play();
+
+    // advance until we see a sustain-on event, then stop immediately
+    juce::AudioBuffer<float> buf (2, 512);
+    bool stoppedAfterPedalDown = false;
+    const int blocks = int (48000.0 * 30.0 / 512);
+    for (int b = 0; b < blocks; ++b)
+    {
+        juce::MidiBuffer midi;
+        buf.clear();
+        plugin.processBlock (buf, midi);
+
+        bool pedalOn = false;
+        for (const auto meta : midi)
+        {
+            const auto msg = meta.getMessage();
+            if (msg.isController() && msg.getControllerNumber() == 64 && msg.getControllerValue() >= 64)
+                pedalOn = true;
+        }
+
+        if (pedalOn && !stoppedAfterPedalDown)
+        {
+            plugin.midiPlayer().stop();
+            stoppedAfterPedalDown = true;
+            continue; // process one more block to receive the pedal release
+        }
+
+        if (stoppedAfterPedalDown)
+        {
+            bool sawPedalRelease = false;
+            for (const auto meta : midi)
+            {
+                const auto msg = meta.getMessage();
+                if (msg.isController() && msg.getControllerNumber() == 64 && msg.getControllerValue() == 0)
+                    sawPedalRelease = true;
+            }
+            CHECK (sawPedalRelease);
+            break;
+        }
+    }
+    CHECK (stoppedAfterPedalDown); // sanity: we did find a pedal-down block
+}
+
+TEST_CASE ("The demo player starts again at the end of the song", "[demo]")
+{
+    MidiPlayer player;
+    player.play();
+    player.seek (0.999f);
+    juce::MidiBuffer midi;
+    int blocks = 0;
+    float progress = 0.99f;
+    // to the block in which the song starts again: only the events of its first milliseconds, not the whole song at once
+    while (progress >= 0.5f && ++blocks < 1000)
+    {
+        midi.clear();
+        player.fillMidiBuffer (midi, 512, 48000.0);
+        progress = player.getProgress();
+    }
+    REQUIRE (blocks < 1000);
+    auto count = [&midi] {
+        int notes = 0, programs = 0;
+        for (const auto meta : midi)
+        {
+            notes += meta.getMessage().isNoteOn() ? 1 : 0;
+            programs += meta.getMessage().isProgramChange() ? 1 : 0;
+        }
+        return std::pair { notes, programs };
+    };
+    CHECK (count().first < 10);
+    CHECK (count().second <= 1);
+
+    // and it plays on: notes within the next ten seconds
+    int notes = 0;
+    for (int b = 0; b < int (10.0 * 48000.0 / 512); ++b)
+    {
+        midi.clear();
+        player.fillMidiBuffer (midi, 512, 48000.0);
+        notes += count().first;
+    }
+    CHECK (notes > 0);
+}
+
+TEST_CASE ("The demo player takes the instrument along when it seeks", "[demo]")
+{
+    MidiPlayer player;
+    juce::MidiBuffer midi;
+    midi.ensureSize (2048);
+    auto program = [&] {
+        midi.clear();
+        {
+            test::AllocationCounter counter;
+            player.fillMidiBuffer (midi, 512, 48000.0);
+            CHECK (counter.count() == 0);
+        }
+        int last = -1;
+        for (const auto meta : midi)
+            if (meta.getMessage().isProgramChange())
+                last = meta.getMessage().getProgramChangeNumber();
+        return last;
+    };
+    // the stopped player leaves the preset alone, until it plays
+    player.seek (0.78f);
+    CHECK (program() == -1);
+    player.play();
+    const int grand = program();
+    REQUIRE (grand >= 0);
+    PluginProcessor plugin;
+    CHECK (plugin.presets().factoryNames()[grand] == "Concert Grand");
+    CHECK (program() == -1); // once
+
+    // stopped and started again: the preset may have been changed meanwhile
+    player.stop();
+    CHECK (program() == -1);
+    player.play();
+    CHECK (program() == grand);
+}

@@ -986,6 +986,22 @@ std::vector<std::pair<String, int>> voicingGroups (Family f)
 
 String noteName (int note) { return juce::MidiMessage::getMidiNoteName (note, true, true, 4); }
 
+// a transparent hit-area over the demo progress bar; a click seeks to the clicked position
+class DemoSeekBar : public juce::Component
+{
+public:
+    std::function<void (float)> onSeek;
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        if (onSeek && getWidth() > 0)
+            onSeek (float (e.x) / float (getWidth()));
+    }
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        if (onSeek && getWidth() > 0)
+            onSeek (float (juce::jlimit (0, getWidth(), e.x)) / float (getWidth()));
+    }
+};
 } // namespace
 
 PluginEditor::PluginEditor (PluginProcessor& p)
@@ -1140,6 +1156,37 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     keyboard_.setColour (juce::MidiKeyboardComponent::textLabelColourId, juce::Colour (0xff526179));
     canvas_.addAndMakeVisible (keyboard_);
 
+    // demo player button (left of the keyboard panel)
+    demoPlayButton_.setButtonText (processor_.midiPlayer().isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6")); // ■ or ▶
+    demoPlayButton_.setTooltip ("Play / stop the demo");
+    demoPlayButton_.setColour (juce::TextButton::buttonColourId, tw::colours::knob);
+    demoPlayButton_.setColour (juce::TextButton::textColourOffId, tw::colours::accent);
+    demoPlayButton_.onClick = [this] {
+        auto& mp = processor_.midiPlayer();
+        mp.togglePlayback();
+        demoPlayButton_.setButtonText (mp.isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6")); // ■ or ▶
+    };
+    canvas_.addAndMakeVisible (demoPlayButton_);
+
+    demoSongButton_.setButtonText (MidiPlayer::songName (processor_.midiPlayer().currentSong()));
+    demoSongButton_.setTooltip ("Switch demo song");
+    demoSongButton_.setColour (juce::TextButton::buttonColourId, tw::colours::knob);
+    demoSongButton_.setColour (juce::TextButton::textColourOffId, tw::colours::dim);
+    demoSongButton_.onClick = [this] {
+        auto& mp = processor_.midiPlayer();
+        const auto next = mp.currentSong() == MidiPlayer::Song::ToneWerk
+                              ? MidiPlayer::Song::Blues
+                              : MidiPlayer::Song::ToneWerk;
+        mp.selectSong (next);
+        demoSongButton_.setButtonText (MidiPlayer::songName (next));
+        demoPlayButton_.setButtonText (mp.isPlaying() ? utf8 ("\xe2\x96\xa0") : utf8 ("\xe2\x96\xb6"));
+    };
+    canvas_.addAndMakeVisible (demoSongButton_);
+
+    demoSeekBar_ = std::make_unique<DemoSeekBar>();
+    static_cast<DemoSeekBar*> (demoSeekBar_.get())->onSeek = [this] (float pos) { processor_.midiPlayer().seek (pos); };
+    demoSeekBar_->setMouseCursor (juce::MouseCursor::PointingHandCursor);
+    canvas_.addAndMakeVisible (demoSeekBar_.get());
     // the design scaled to the window, in its proportions
     setResizable (true, true);
     setResizeLimits (tw::Canvas::kWidth * 3 / 4, tw::Canvas::kHeight * 3 / 4, tw::Canvas::kWidth * 3 / 2, tw::Canvas::kHeight * 3 / 2);
@@ -1289,6 +1336,24 @@ void PluginEditor::paintCanvas (juce::Graphics& g)
             k.getY() + 34.0f, 12.0f, text);
     drawText (g, String (shownKeys_.second - shownKeys_.first + 1) + " keys", k.getX() + 16.0f, k.getY() + 52.0f, 10.0f, dim);
 
+    // demo player area
+    {
+        const float px = k.getX() + 16.0f;
+        const float py = k.getY();
+        drawText (g, "DEMO", px, py + 68.0f, 9.0f, dim, true);
+
+        // progress bar: 98 px wide, 6 px tall, below the button
+        const juce::Rectangle<float> barBg (px, py + 122.0f, 98.0f, 6.0f);
+        g.setColour (tw::colours::panelEdge);
+        g.fillRoundedRectangle (barBg, 3.0f);
+        const float progress = processor_.midiPlayer().getProgress();
+        if (progress > 0.0f)
+        {
+            g.setColour (tw::colours::accent);
+            g.fillRoundedRectangle (barBg.withWidth (barBg.getWidth() * progress), 3.0f);
+        }
+    }
+
 }
 
 void PluginEditor::layoutCanvas()
@@ -1339,6 +1404,14 @@ void PluginEditor::layoutCanvas()
         whiteKeys += juce::MidiMessage::isMidiNoteBlack (note) ? 0 : 1;
     keyboard_.setKeyWidth (float (keys.getWidth()) / float (juce::jmax (1, whiteKeys)));
     keyboard_.setBlackNoteLengthProportion (0.6f);
+
+    // demo player: 130 px wide area to the left of the keys
+    const int px = kKeyboardPanel.getX() + 16;
+    const int py = kKeyboardPanel.getY();
+    demoPlayButton_.setBounds (px, py + 86, 32, 28);
+    demoSongButton_.setBounds (px + 36, py + 86, 62, 28);
+    if (demoSeekBar_ != nullptr)
+        demoSeekBar_->setBounds (px, py + 122, 98, 14); // slightly taller than the 6 px bar for easier clicking
 
 }
 
@@ -1416,6 +1489,16 @@ void PluginEditor::timerCallback()
     for (size_t i = 0; i < fxSections_.size(); ++i)
     {
         fxSections_[i]->setBypassed (!fx && i != kReverbSection);
+    }
+
+    // poll demo playback state from the processor and repaint the keyboard panel when progress changes
+    const float progress = processor_.midiPlayer().getProgress();
+    const bool playing = processor_.midiPlayer().isPlaying();
+    if (std::abs (progress - shownProgress_) > 0.001f || playing != shownPlaying_)
+    {
+        shownProgress_ = progress;
+        shownPlaying_ = playing;
+        canvas_.repaint (kKeyboardPanel);
     }
 
     auto& presets = processor_.presets();

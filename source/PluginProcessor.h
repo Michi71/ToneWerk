@@ -23,6 +23,7 @@
 #include "Humanize.h"
 #include "Limiter.h"
 #include "MidiLearn.h"
+#include "MidiPlayer.h"
 #include "PresetManager.h"
 #include "Reverb.h"
 
@@ -68,6 +69,7 @@ public:
     // message thread: acts on the learned CCs and the program change the audio thread received (the timer calls it)
     void dispatchMidi();
     juce::MidiKeyboardState& keyboardState() { return keyboardState_; }
+    MidiPlayer& midiPlayer() { return midiPlayer_; }
 
     // what the loaded instrument says about itself (engine, rate); message thread
     juce::String instrumentStatus() const;
@@ -115,6 +117,7 @@ private:
     tw::PresetManager presets_;
     tw::MidiLearn midiLearn_;
     juce::MidiKeyboardState keyboardState_;
+    MidiPlayer midiPlayer_;
     std::atomic<int> pendingProgram_ { -1 }; // audio -> message thread
 
     // parameters read on the audio and loader threads

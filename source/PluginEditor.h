@@ -4,6 +4,7 @@
 #pragma once
 
 #include "LookAndFeel.h"
+#include "MidiPlayer.h"
 #include "PluginProcessor.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -230,6 +231,13 @@ private:
 
     juce::MidiKeyboardComponent keyboard_;
     juce::String shownStatus_; // the instrument's status line, in its header
+
+    // demo player (left side of the keyboard panel)
+    juce::TextButton demoPlayButton_;
+    juce::TextButton demoSongButton_; // cycles through all songs
+    std::unique_ptr<juce::Component> demoSeekBar_;
+    float shownProgress_ = 0.0f;
+    bool shownPlaying_ = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };
