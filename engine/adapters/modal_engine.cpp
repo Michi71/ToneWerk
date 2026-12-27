@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Michi71
+// SPDX-FileCopyrightText: 2026 jhordies
 // modal_engine.cpp - OpenPiano's ModalPiano engine behind tw::engines::SoundEngine
 #include "families.h"
 
@@ -124,8 +124,10 @@ namespace
 
         void noteOn (int note, int velocity) override
         {
-            // steal the oldest sounding note when at the polyphony limit
-            if (maxVoices_ > 0 && heldCount_ >= maxVoices_)
+            // steal the oldest sounding note when at the polyphony limit and sustain is not held
+            // (with sustain down the engine keeps all notes ringing; stealing would send a noteOff
+            // that the engine ignores anyway, so we let the engine manage its own voice count)
+            if (maxVoices_ > 0 && heldCount_ >= maxVoices_ && !sustainDown_)
             {
                 const int oldest = heldNotes_[0];
                 std::copy (heldNotes_.begin() + 1, heldNotes_.begin() + heldCount_, heldNotes_.begin());
@@ -154,7 +156,10 @@ namespace
         {
             // CC64 sustain (continuous half-pedal), CC66 sostenuto, CC67 soft pedal
             if (cc == 64)
+            {
+                sustainDown_ = (value >= 64);
                 instrument_.setSustainLevel (value / 127.0f);
+            }
             else if (cc == 66)
                 instrument_.setSostenuto (value >= 64);
             else if (cc == 67)
@@ -164,6 +169,7 @@ namespace
         void allNotesOff() override
         {
             heldCount_ = 0;
+            sustainDown_ = false;
             instrument_.reset();
         }
 
@@ -282,6 +288,7 @@ namespace
         // 128 covers the full MIDI range; maxVoices_ is always <= that.
         std::array<int, 128>        heldNotes_;
         int                         heldCount_ = 0;
+        bool                        sustainDown_ = false;
         std::vector<float>          scratch_;   // right-channel buffer for stereo render
     };
 } // namespace

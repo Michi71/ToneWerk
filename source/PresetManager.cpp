@@ -229,9 +229,9 @@ bool PresetManager::exists (const juce::String& name) const { return fileFor (na
 // between the two presets (the new one's switches with the defaults of everything else, at the old level).
 void PresetManager::apply (const std::function<std::optional<float> (const juce::String&)>& valueOf)
 {
-    // quality, polyphony and custom quality parameters are host/hardware settings — never reset by presets
+    // quality and custom quality parameters are host/hardware settings — never reset by presets
     static const juce::StringArray kPerformanceIds {
-        ids::quality, ids::polyphony,
+        ids::quality,
         ids::customBoardFTop, ids::customStringFMax, ids::customHorizontal,
         ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd
     };

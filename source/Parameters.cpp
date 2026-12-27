@@ -152,6 +152,14 @@ juce::String parameterHelp (const juce::String& id, Family family)
         { ids::humanize, "Strike variation: every note-on's velocity scatters a little, so no two strikes are the same." },
         { ids::velocityCurve, "Bends the velocity: positive values make a light touch play louder, negative ones softer." },
         { ids::polyphony, "The most keys that sound at once, for slower computers. Over the limit the quietest voice fades out." },
+        { ids::quality, "Physical accuracy of the modal piano: higher settings add more string modes and board coupling, at higher CPU cost." },
+        { ids::customBoardFTop,    "Top frequency of the soundboard modes for the Custom quality profile (Hz)." },
+        { ids::customStringFMax,   "Top frequency of the string partials for the Custom quality profile (Hz)." },
+        { ids::customHorizontal,   "Enable horizontal string polarisation in the Custom quality profile." },
+        { ids::customLongitudinal, "Enable longitudinal string modes in the Custom quality profile." },
+        { ids::customDuplex,       "Enable duplex scaling (aliquot strings) in the Custom quality profile." },
+        { ids::customOversampling, "String oversampling factor for the Custom quality profile (integer)." },
+        { ids::customFarEnd,       "Far-end string coupling strength for the Custom quality profile (0 – 1)." },
         { ids::transpose, "Shifts the keys by semitones." },
         { ids::tune, "The pitch of the whole instrument in cents, to a band's or a recording's reference." },
         { ids::hardness, hybrid ? "Hammer hardness: the timbre of a harder or softer strike (32 velocity steps per 100 %)."
@@ -360,10 +368,12 @@ const juce::StringArray& allParameterIds()
         ids::reverbOn, ids::reverbMix, ids::reverbSize, ids::reverbDecay, ids::reverbDamping, ids::reverbPredelay, ids::reverbWidth,
         ids::humanize,
         ids::hammerMass, ids::strikePoint, ids::gauge, ids::pickupGap, ids::pickupOffset, ids::tonebarDetune, ids::damperRelease,
-        ids::polyphony, ids::quality,
+        ids::polyphony,
+        ids::velocityCurve, ids::transpose, ids::tune,
+        // new parameters added by the modal piano — must stay at the end (saved in projects and presets)
+        ids::quality,
         ids::customBoardFTop, ids::customStringFMax, ids::customHorizontal,
-        ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd,
-        ids::velocityCurve, ids::transpose, ids::tune
+        ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd
     };
     return all;
 }

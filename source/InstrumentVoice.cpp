@@ -150,23 +150,42 @@ void InstrumentVoice::render (float* left, float* right, int n)
     }
     if (const int m = resampler_.inputNeeded (n); m > 0)
     {
-        float* in = resampler_.writeLeft();
-        engine_->process (in, m);
-        if (!finite (in, m))
+        if (engine_->isStereo())
         {
-            failed_.store (true);
-            juce::FloatVectorOperations::clear (left, n);
-            juce::FloatVectorOperations::clear (right, n);
-            return;
+            engine_->processStereo (resampler_.writeLeft(), resampler_.writeRight(), m);
+            if (!finite (resampler_.writeLeft(), m) || !finite (resampler_.writeRight(), m))
+            {
+                failed_.store (true);
+                juce::FloatVectorOperations::clear (left, n);
+                juce::FloatVectorOperations::clear (right, n);
+                return;
+            }
         }
-        juce::FloatVectorOperations::copy (resampler_.writeRight(), in, m);
+        else
+        {
+            float* in = resampler_.writeLeft();
+            engine_->process (in, m);
+            if (!finite (in, m))
+            {
+                failed_.store (true);
+                juce::FloatVectorOperations::clear (left, n);
+                juce::FloatVectorOperations::clear (right, n);
+                return;
+            }
+            juce::FloatVectorOperations::copy (resampler_.writeRight(), in, m);
+        }
         resampler_.appended (m);
     }
     resampler_.process (left, right, n);
     if (!pad_.empty())
     {
-        delay (left, n); // mono: both channels carry the same
-        juce::FloatVectorOperations::copy (right, left, n);
+        if (engine_->isStereo())
+            delayStereo (left, right, n);
+        else
+        {
+            delay (left, n);
+            juce::FloatVectorOperations::copy (right, left, n);
+        }
     }
 }
 } // namespace tw

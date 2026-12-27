@@ -35,3 +35,6 @@ build/
 # demo renders (demo/make_demo_midi.py, tests "[.render]")
 demo/*.m4a
 demo/*.wav
+
+# local infrastructure scripts — not part of the project
+build-on-server.sh

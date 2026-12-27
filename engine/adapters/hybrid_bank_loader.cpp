@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Michi71
+// SPDX-FileCopyrightText: 2026 jhordies
 // hybrid_bank_loader.cpp - defines the kHybrid*Bank symbols as BSS buffers loaded from
 // disk at runtime, replacing the generated C++ arrays (hybrid_*_bank.cpp).
 //

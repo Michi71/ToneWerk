@@ -642,7 +642,7 @@ public:
             {
                 if (qp != nullptr)
                     qp->setValueNotifyingHost (qp->convertTo0to1 (float (kProfiles[i].qualityIndex)));
-                updateSelection();
+                updateSelection (true);
             };
             addAndMakeVisible (b);
         }
@@ -653,7 +653,7 @@ public:
         {
             if (qp != nullptr)
                 qp->setValueNotifyingHost (qp->convertTo0to1 (4.0f)); // index 4 = Custom
-            updateSelection();
+            updateSelection (false);
         };
         addAndMakeVisible (customButton_);
 
@@ -687,8 +687,7 @@ public:
         };
         addAndMakeVisible (cpuToggle_);
 
-        updateSelection();
-        setSize (480, 390);
+        updateSelection (false);
     }
 
     void paint (juce::Graphics& g) override
@@ -734,7 +733,7 @@ public:
     }
 
 private:
-    void updateSelection()
+    void updateSelection (bool copyProfileValues)
     {
         auto* raw = state_.getRawParameterValue (ids::quality);
         const int cur = raw ? int (std::lround (raw->load())) : 1;
@@ -746,8 +745,9 @@ private:
             profileButtons_[i].setToggleState (i == selected_, juce::dontSendNotification);
         customButton_.setToggleState (selected_ == 4, juce::dontSendNotification);
 
-        // copy profile values into custom params for display (read-only when not custom)
-        if (selected_ >= 0 && selected_ < 4)
+        // copy profile values into the custom params only when the user explicitly picks a profile,
+        // so opening the panel while Custom is active does not overwrite the user's saved values
+        if (copyProfileValues && selected_ >= 0 && selected_ < 4)
         {
             const auto& p = kProfiles[selected_];
             auto setParam = [&] (const char* id, float v)

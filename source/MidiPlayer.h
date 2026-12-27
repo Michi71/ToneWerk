@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// SPDX-FileCopyrightText: 2026 Michi71
+// SPDX-FileCopyrightText: 2026 jhordies
 // MidiPlayer.h - demo MIDI file playback through the plugin's keyboard state (UI thread, no audio-thread allocations)
 #pragma once
 

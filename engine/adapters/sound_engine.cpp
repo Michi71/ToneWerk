@@ -31,14 +31,14 @@ int presetCount (Family family)
         case Family::Hybrid:
             return hybridPresetCount();
         case Family::Modal:
-            return 4; // concert-grand, soft-felt, bright-hammers, gentle-touch
+            return 5; // concert-grand, soft-felt, bright-hammers, gentle-touch, quick-dampers
     }
     return 0;
 }
 
 std::string presetId (Family family, int index)
 {
-    static const char* kModalPresets[] = { "concert-grand", "soft-felt", "bright-hammers", "gentle-touch" };
+    static const char* kModalPresets[] = { "concert-grand", "soft-felt", "bright-hammers", "gentle-touch", "quick-dampers" };
     switch (family)
     {
         case Family::Tines:
@@ -48,7 +48,7 @@ std::string presetId (Family family, int index)
         case Family::Hybrid:
             return hybridPresetId (index);
         case Family::Modal:
-            if (index >= 0 && index < 4)
+            if (index >= 0 && index < 5)
                 return kModalPresets[index];
             return {};
     }
