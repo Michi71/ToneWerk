@@ -360,7 +360,7 @@ public:
         }
         g.setColour (panelEdge);
         g.fillRect (16.0f, r.getHeight() - 43.0f, r.getWidth() - 32.0f, 1.0f);
-        drawText (g, "3 engines. One instrument.", 16.0f, r.getHeight() - 28.0f, 11.0f, dim);
+        drawText (g, "4 engines. One instrument.", 16.0f, r.getHeight() - 28.0f, 11.0f, dim);
     }
     void mouseMove (const juce::MouseEvent& e) override { setHover (rowAt (e.position.y)); }
     void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
