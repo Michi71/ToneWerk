@@ -66,16 +66,6 @@ PluginProcessor::PluginProcessor()
     fx_.init (48000.0);
     scratch_.setSize (5, kChunk);
     reverb_.prepare (48000.0);
-    // Load hybrid banks from disk before the loader thread starts building engines.
-    // Uses TONEWERK_BANKS_DIR if set, else paths relative to the executable.
-    {
-        const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile)
-                             .getFullPathName().toStdString();
-        std::string err;
-        tw::engines::setHybridBanksDir (exe, &err);
-        if (!err.empty())
-            juce::Logger::writeToLog ("ToneWerk: " + juce::String (err));
-    }
     startThread (juce::Thread::Priority::normal);
     startTimer (10);
 }

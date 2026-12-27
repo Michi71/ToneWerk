@@ -19,12 +19,6 @@ std::unique_ptr<SoundEngine> createHybridEngine (const Setup& setup, std::string
 int hybridPresetCount();
 std::string hybridPresetId (int index);
 
-// Loads the four .bank files from dir into the runtime buffers. Must be called before the
-// first createHybridEngine(). Thread-safe after the first call (idempotent once loaded).
-bool loadHybridBanks (const std::string& dir, std::string* error = nullptr);
-// Resolves the banks directory (TONEWERK_BANKS_DIR env var, then paths relative to exe),
-// then calls loadHybridBanks. executablePath is the full path to the running executable.
-void setHybridBanksDir (const std::string& executablePath, std::string* error = nullptr);
 
 std::unique_ptr<SoundEngine> createModalEngine (const Setup& setup, std::string* error);
 } // namespace tw::engines
