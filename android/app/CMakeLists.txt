@@ -229,6 +229,7 @@ add_library(juce_jni SHARED
     "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_dsp_enc.c"
     "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_enc.c"
     "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_utils.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_sharpyuv.c"
     "${JUCE_DIR}/modules/juce_graphics/juce_graphics_lunasvg.c"
     "${JUCE_DIR}/modules/juce_graphics/juce_graphics_Sheenbidi.c"
     "${JUCE_DIR}/modules/juce_gui_basics/juce_gui_basics.cpp"
@@ -378,4 +379,5 @@ target_link_libraries(juce_jni
     oboe
     cpufeatures
     EGL
-    GLESv3)
+    GLESv3
+    z)
