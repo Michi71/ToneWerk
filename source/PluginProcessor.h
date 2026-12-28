@@ -80,6 +80,7 @@ public:
     struct OutputLevel
     {
         float left = 0.0f, right = 0.0f, limiterGain = 1.0f;
+        bool cpuOverload = false;
     };
     OutputLevel takeOutputLevel();
     // the strike variation's random sequence, for repeatable tests
@@ -161,6 +162,7 @@ private:
     int hostBlock_ { 512 }; // last samplesPerBlock from prepareToPlay; used to size engine scratch buffers
     std::atomic<bool> rebuild_ { false };    std::atomic<int64_t> readyGeneration_ { -1 };
     std::atomic<float> meterLeft_ { 0.0f }, meterRight_ { 0.0f }, meterLimiter_ { 1.0f }; // audio -> message thread
+    std::atomic<bool> cpuOverload_ { false };
 
     // loader thread only (read under the lock or atomically)
     mutable juce::CriticalSection statusLock_;

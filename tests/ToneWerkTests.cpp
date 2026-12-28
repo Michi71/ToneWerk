@@ -1989,6 +1989,52 @@ TEST_CASE ("The demo player takes the instrument along when it seeks", "[demo]")
     CHECK (program() == grand);
 }
 
+TEST_CASE ("The CPU overload flag is set when a block exceeds its budget", "[audio][cpu]")
+{
+    // A block of 1 sample at 1 MHz gives a budget of 1 µs — shorter than any real processBlock call.
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (1'000'000.0, 1);
+    plugin.prepareToPlay (1'000'000.0, 1);
+    REQUIRE (waitForInstrument (plugin, 1));
+
+    juce::AudioBuffer<float> buf (2, 1);
+    juce::MidiBuffer midi;
+    buf.clear();
+    plugin.processBlock (buf, midi);
+
+    const auto level = plugin.takeOutputLevel();
+    CHECK (level.cpuOverload);
+}
+
+TEST_CASE ("Zero-sample blocks do not trigger the CPU overload flag", "[audio][cpu]")
+{
+    // Some hosts send 0-sample blocks to deliver parameter changes; the budget would be 0
+    // and any elapsed time would appear as an overrun — the check must be skipped entirely.
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (44100.0, 512);
+    plugin.prepareToPlay (44100.0, 512);
+    REQUIRE (waitForInstrument (plugin, 512));
+    plugin.takeOutputLevel(); // on a busy machine one of the blocks above may have overrun
+
+    juce::AudioBuffer<float> buf (2, 0);
+    juce::MidiBuffer midi;
+    plugin.processBlock (buf, midi);
+
+    const auto level = plugin.takeOutputLevel();
+    CHECK (!level.cpuOverload);
+}
+
+TEST_CASE ("An offline render does not trigger the CPU overload flag", "[audio][cpu]")
+{
+    // a bounce may take longer than real time without anything being wrong
+    PluginProcessor plugin;
+    plugin.setNonRealtime (true);
+    plugin.setRateAndBufferSizeDetails (1'000'000.0, 1);
+    plugin.prepareToPlay (1'000'000.0, 1);
+    REQUIRE (waitForInstrument (plugin, 1));
+    CHECK (!plugin.takeOutputLevel().cpuOverload);
+}
+
 namespace
 {
     std::unique_ptr<tw::InstrumentVoice> laVoice (int limit = 0, const tw::engines::Voicing& voicing = {})
