@@ -42,6 +42,7 @@ add_definitions(
     -DJUCE_MODULE_AVAILABLE_juce_audio_devices=1
     -DJUCE_MODULE_AVAILABLE_juce_audio_formats=1
     -DJUCE_MODULE_AVAILABLE_juce_audio_processors=1
+    -DJUCE_MODULE_AVAILABLE_juce_audio_processors_headless=1
     -DJUCE_MODULE_AVAILABLE_juce_audio_utils=1
     -DJUCE_MODULE_AVAILABLE_juce_core=1
     -DJUCE_MODULE_AVAILABLE_juce_data_structures=1
@@ -228,6 +229,7 @@ add_library(juce_jni SHARED
     "${JUCE_DIR}/modules/juce_audio_devices/juce_audio_devices.cpp"
     "${JUCE_DIR}/modules/juce_audio_formats/juce_audio_formats.cpp"
     "${JUCE_DIR}/modules/juce_audio_processors/juce_audio_processors.cpp"
+    "${JUCE_DIR}/modules/juce_audio_processors_headless/juce_audio_processors_headless.cpp"
     "${JUCE_DIR}/modules/juce_audio_utils/juce_audio_utils.cpp"
     "${JUCE_DIR}/modules/juce_dsp/juce_dsp.cpp"
 
