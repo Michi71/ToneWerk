@@ -60,6 +60,7 @@ add_definitions(
     # Disable formats not needed on Android (avoids linker errors from unused wrappers)
     -DJUCE_USE_FLAC=0
     -DJUCE_USE_OGGVORBIS=0
+    -DJUCE_USE_OPUS=0
     # ToneWerk project info
     -DPRODUCT_NAME_WITHOUT_VERSION="ToneWerk"
     -DVERSION="0.7.0"
@@ -219,6 +220,17 @@ add_library(juce_jni SHARED
     "${JUCE_DIR}/modules/juce_data_structures/juce_data_structures.cpp"
     "${JUCE_DIR}/modules/juce_graphics/juce_graphics.cpp"
     "${JUCE_DIR}/modules/juce_graphics/juce_graphics_Harfbuzz.cpp"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libjpg_1.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libjpg_2.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libjpg_3.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libpng.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_dec.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_dsp_dec.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_dsp_enc.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_enc.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_libwebp_utils.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_lunasvg.c"
+    "${JUCE_DIR}/modules/juce_graphics/juce_graphics_Sheenbidi.c"
     "${JUCE_DIR}/modules/juce_gui_basics/juce_gui_basics.cpp"
     "${JUCE_DIR}/modules/juce_gui_basics/juce_gui_basics_2.cpp"
     "${JUCE_DIR}/modules/juce_gui_basics/juce_gui_basics_3.cpp"
