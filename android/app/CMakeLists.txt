@@ -280,14 +280,13 @@ target_compile_definitions(juce_jni PRIVATE
     JucePlugin_Build_Standalone=1
     JucePlugin_Build_Unity=0
     JucePlugin_Build_LV2=0
-    JucePlugin_PreferredChannelConfigurations="{0,2},{2,2}"
+    JucePlugin_PreferredChannelConfigurations={0,2},{2,2}
     JucePlugin_AUMainType=0x61756d75          # kAudioUnitType_MusicDevice
     JucePlugin_AUExportPrefix=ToneWerkAU
     JucePlugin_AUExportPrefixQuoted="ToneWerkAU"
     JucePlugin_CFBundleIdentifier="com.michi71.ToneWerk"
     JucePlugin_VSTUniqueID=JucePlugin_PluginCode
     JucePlugin_VSTCategory=kPlugCategSynth
-    JucePlugin_Latency=0
     JucePlugin_AAXIdentifier="com.michi71.ToneWerk"
     JucePlugin_AAXManufacturerCode=JucePlugin_ManufacturerCode
     JucePlugin_AAXProductId=JucePlugin_PluginCode
