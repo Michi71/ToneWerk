@@ -1,6 +1,6 @@
 # The instruments
 
-ToneWerk plays the presets of three sound engines (versions and build: [engine/UPSTREAM.md](../engine/UPSTREAM.md)). The index in the
+ToneWerk plays the presets of four sound engines (versions and build: [engine/UPSTREAM.md](../engine/UPSTREAM.md)). The index in the
 instrument choice is saved in projects and presets; new instruments go at the end of `instruments()` in
 `source/Parameters.cpp`.
 
@@ -53,9 +53,20 @@ instrument's engine.
 | Unison | `voicing_unison` | – | – | spread of the modes of one partial |
 | Stretch | `voicing_stretch` | – | – | stretch about C4 [cent/octave] |
 
+The modal piano has its own controls. They are offsets from the preset, and all at 0 is the preset itself.
+
+| Control | Parameter | Modal piano |
+|---|---|---|
+| Hammer | `voicing_modal_hammer` | hardness of the felt: brighter above 0, softer below |
+| Dynamics | `voicing_modal_dynamics` | from velocity to hammer speed: above 0 a light touch plays softer, below 0 louder |
+| Damper | `voicing_modal_damper` | how quickly a released note is damped, higher = faster |
+| Age | `voicing_modal_age` | wear: 0 = new, 100 = old, with drift, inharmonicity and mechanical noise |
+| Room | `voicing_modal_room` | early reflections of the room, added to the preset's |
+| Action | `voicing_modal_action` | noises of the keys, hammers and dampers: −100 = silent |
+
 ## Licences
 
-The code of the engines is GPL-3.0-or-later; `engine/reeds/src/core/pickup_tables.h` holds the tables of
+The code of the engines is GPL-3.0-or-later, except the modal piano (`engine/modal`, OpenPiano: AGPLv3); `engine/reeds/src/core/pickup_tables.h` holds the tables of
 [openwurli](https://github.com/hal0zer0/openwurli) (GPL-3.0-or-later). The physical models carry no recordings; they were
 calibrated against recordings that stay outside the repositories.
 
