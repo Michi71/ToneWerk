@@ -2110,6 +2110,25 @@ TEST_CASE ("The LA piano keeps held keys before released ones", "[audio][la][pol
     CHECK (voice->activeKeys() == 2);
 }
 
+// a voice that still fades for its new note must not look like the quietest: the next strike would take it again
+TEST_CASE ("A chord over the LA piano's limit keeps all its notes", "[audio][la][polyphony]")
+{
+    for (const int held : { 7, 8 }) // 7: the first new note gets the free voice, which is silent when the second one looks
+    {
+        INFO ("held " << held);
+        auto voice = laVoice (8);
+        for (int note = 40; note < 40 + held; ++note)
+            voice->noteOn (note, 100);
+        renderRms (*voice, kTwoSeconds);
+        for (const int note : { 72, 76, 79 })
+            voice->noteOn (note, 100);
+        for (int note = 40; note < 40 + held; ++note)
+            voice->noteOff (note);
+        renderRms (*voice, 60);
+        CHECK (voice->activeKeys() == 3);
+    }
+}
+
 TEST_CASE ("All Notes Off silences the LA piano with the pedal down", "[audio][la]")
 {
     auto voice = laVoice();
@@ -2248,7 +2267,7 @@ TEST_CASE ("The LA piano's body carries a held note", "[audio][la]")
 // kKeyLevelDb in engine/adapters/la_engine.cpp
 TEST_CASE ("The LA piano's keys are even", "[audio][la]")
 {
-    checkKeysAreEven ("la_piano", 24, 99, 3.0, 1.2);
+    checkKeysAreEven ("la_piano", 24, 99, 1.0, 0.3); // without the table 2.4 and 0.42 dB
 }
 
 TEST_CASE ("The LA voicing controls act", "[audio][la][voicing]")

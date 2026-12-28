@@ -151,6 +151,8 @@ namespace
                 v.prepare (float (rate));
                 v.kill();
             }
+            onset_ = std::int64_t (0.005 * rate);
+            loudFrom_.fill (0);
         }
 
         void noteOn (int note, int velocity) override
@@ -162,6 +164,7 @@ namespace
             down_[size_t (note - kFirstKey)] = true;
             const auto& patch = patches_[size_t (note - kFirstKey)];
             auto& v = voiceFor (note);
+            loudFrom_[size_t (&v - voices_.data())] = frames_ + onset_;
             const float v01 = float (velocity) / 127.0f;
             if (v.active())
                 v.steal (&patch, note, v01, float (note), kNoPhase, 1, ++clock_, &bank_);
@@ -199,6 +202,7 @@ namespace
                     v.render_add (out, frames, controllers_);
             for (int i = 0; i < frames; ++i)
                 out[i] *= gain_;
+            frames_ += frames;
         }
 
         int activeKeys() const override
@@ -234,11 +238,15 @@ namespace
             }
             return *best;
         }
+        // Just struck: the level is still that of the note the voice fades out for it (3 ms), or that of the first attack samples.
+        bool struck (const la::Voice& v) const { return frames_ < loudFrom_[size_t (&v - voices_.data())]; }
         bool before (const la::Voice& a, const la::Voice& b) const
         {
             if (!a.active() || !b.active())
                 return b.active();
-            return keyDown (a) != keyDown (b) ? keyDown (b) : a.level() < b.level();
+            if (keyDown (a) != keyDown (b))
+                return keyDown (b);
+            return struck (a) != struck (b) ? struck (b) : a.level() < b.level();
         }
 
         float gain_;
@@ -250,6 +258,8 @@ namespace
         std::array<la::Voice, size_t (kKeys)> voices_;
         la::Controllers controllers_;
         std::uint64_t clock_ = 0;
+        std::int64_t frames_ = 0, onset_ = 0; // rendered so far; how long a strike counts as the loudest
+        std::array<std::int64_t, size_t (kKeys)> loudFrom_ {};
     };
 } // namespace
 
