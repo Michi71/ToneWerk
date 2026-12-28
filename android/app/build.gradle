@@ -44,6 +44,7 @@ android {
                     "-DANDROID_WEAK_API_DEFS=ON",
                     "-DCMAKE_CXX_STANDARD=20",
                     "-DCMAKE_CXX_EXTENSIONS=OFF",
+                    "-DAPP_VERSION=${System.getenv('VERSION') ?: '0.0.0'}",
                     // Path to the host-built bank embedding tool, supplied by CI
                     // (or set locally). Falls back to building it for the target
                     // if not provided, which will fail during cross-compilation.
