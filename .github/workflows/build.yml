@@ -40,23 +40,26 @@ jobs:
             os: ubuntu-22.04
             pluginval-binary: ./pluginval
             extra-flags: -G Ninja -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_MODULE_LINKER_FLAGS=-fuse-ld=lld
+            artifact-suffix: Linux
           - name: macOS
             os: macos-15
             pluginval-binary: pluginval.app/Contents/MacOS/pluginval
             extra-flags: -G Ninja -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+            artifact-suffix: macOS
           - name: Windows
             # not windows-latest: that image (VS 2026) got an STL that wants Clang 22 while its LLVM is 20 (STL1000);
             # VS 2022's STL takes the Clang of this image. Back to windows-latest once its LLVM has caught up.
             os: windows-2022
             pluginval-binary: ./pluginval.exe
             extra-flags: -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl
+            artifact-suffix: Windows
           - name: Linux-aarch64
             # Raspberry Pi / ARM64 Linux: native ubuntu-22.04-arm runner (free for public repos, no QEMU).
             # pluginval has no aarch64 binary, so validation is skipped for this target.
             os: ubuntu-22.04-arm
             pluginval-binary: ""
             extra-flags: -G Ninja
-            build-target: ToneWerk_Standalone Tests
+            artifact-suffix: Linux-aarch64
 
     steps:
       - uses: ilammy/msvc-dev-cmd@v1
@@ -95,7 +98,7 @@ jobs:
         run: cmake -B ${{ env.BUILD_DIR }} -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} -DTONEWERK_LTO=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }} -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache ${{ matrix.extra-flags }} .
 
       - name: Build
-        run: cmake --build ${{ env.BUILD_DIR }} --config ${{ env.BUILD_TYPE }}${{ matrix.build-target && format(' --target {0}', matrix.build-target) || '' }}
+        run: cmake --build ${{ env.BUILD_DIR }} --config ${{ env.BUILD_TYPE }}
 
       - name: Test
         working-directory: ${{ env.BUILD_DIR }}
@@ -111,7 +114,7 @@ jobs:
           ARTIFACTS_PATH=${{ env.BUILD_DIR }}/${{ env.PROJECT_NAME }}_artefacts/${{ env.BUILD_TYPE }}
           echo "ARTIFACTS_PATH=$ARTIFACTS_PATH" >> $GITHUB_ENV
           echo "VST3_PATH=$ARTIFACTS_PATH/VST3/${{ env.PRODUCT_NAME }}.vst3" >> $GITHUB_ENV
-          ARTIFACT_SUFFIX=${{ matrix.build-target && 'Linux-aarch64' || runner.os }}
+          ARTIFACT_SUFFIX=${{ matrix.artifact-suffix }}
           echo "ARTIFACT_NAME=${{ env.PRODUCT_NAME }}-${{ env.VERSION }}-${ARTIFACT_SUFFIX}" >> $GITHUB_ENV
 
       - name: Sign the bundles ad hoc (macOS)
@@ -190,7 +193,7 @@ jobs:
         run: |
           cp "${{ github.workspace }}/LICENSE" LICENSE.txt
           cp "${{ github.workspace }}/packaging/CREDITS.md" CREDITS.md
-          7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" ${{ matrix.build-target && 'Standalone/ LICENSE.txt CREDITS.md' || '.' }}
+          7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" .
 
       - name: Upload
         uses: actions/upload-artifact@v4
