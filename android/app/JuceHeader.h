@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
 //
-// JuceHeader.h — force-included before every TU in the Android build.
-// JUCE requires juce_core.h (which sets up platform detection via
-// juce_TargetPlatform.h) to be included before any other JUCE module header.
-// The desktop build gets this via JUCE's CMake API; this file provides the
-// equivalent for the Projucer-style Android build.
+// JuceHeader.h — included by ToneWerk source files that need JUCE module headers.
+// Not force-included; kept here for reference and potential future use.
 #pragma once
 
 #include <juce_core/juce_core.h>
@@ -20,5 +17,3 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_dsp/juce_dsp.h>
-
-#include "BinaryData.h"

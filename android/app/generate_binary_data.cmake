@@ -39,8 +39,10 @@ foreach(src ${source_list})
         continue()
     endif()
     get_filename_component(basename "${src}" NAME)
-    # Sanitise name: replace non-alphanumeric with underscore
-    string(REGEX REPLACE "[^A-Za-z0-9]" "_" varname "${basename}")
+    # Sanitise name to match JUCE's BinaryData naming:
+    # strip hyphens entirely, replace dots and other non-alphanumerics with underscore.
+    string(REPLACE "-" "" varname "${basename}")
+    string(REGEX REPLACE "[^A-Za-z0-9]" "_" varname "${varname}")
 
     file(READ "${src}" content HEX)
     string(LENGTH "${content}" hex_len)

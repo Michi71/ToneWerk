@@ -252,11 +252,11 @@ target_include_directories(juce_jni PRIVATE
     "${ANDROID_NDK}/sources/android/cpufeatures"
 )
 
-# Force-include JuceHeader.h before every TU so JUCE's platform detection
-# (juce_TargetPlatform.h) runs before any JUCE module header is seen.
-# This is what the JUCE CMake API does automatically via its own machinery.
-target_compile_options(juce_jni PRIVATE
-    "-include${CMAKE_CURRENT_SOURCE_DIR}/JuceHeader.h"
+# JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED suppresses the "No global header file
+# was included!" error from juce_TargetPlatform.h. In a standard JUCE CMake
+# build this is set automatically; in this Projucer-style build we set it here.
+target_compile_definitions(juce_jni PRIVATE
+    JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1
 )
 
 # Engine namespace disambiguation (matches engine/CMakeLists.txt)
