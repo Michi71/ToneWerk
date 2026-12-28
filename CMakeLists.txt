@@ -17,6 +17,9 @@ set(PRODUCT_NAME "ToneWerk")
 set(COMPANY_NAME "Michi71")
 set(BUNDLE_ID "de.michi71.tonewerk")
 set(FORMATS Standalone AU VST3)
+if(UNIX AND NOT APPLE)
+    list(APPEND FORMATS LV2)
+endif()
 
 # link-time optimisation of the plugin code; the CI turns it off except for releases (the LTO links take most of its build time)
 option(TONEWERK_LTO "Link-time optimisation of the plugin binaries" ON)
@@ -50,6 +53,7 @@ juce_add_plugin("${PROJECT_NAME}"
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
+    LV2URI "urn:michi71:tonewerk"
     PRODUCT_NAME "${PRODUCT_NAME}")
 
 clap_juce_extensions_plugin(TARGET "${PROJECT_NAME}"
