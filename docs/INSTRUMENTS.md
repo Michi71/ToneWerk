@@ -34,10 +34,11 @@ instrument choice is saved in projects and presets; new instruments go at the en
 - **Modal piano** (the OpenPiano engine): full physical string model — stiff-string wave equation, Hunt-Crossley hammer,
   soundboard radiation, stereo bridge output. No samples. Runs at the host rate (capped at 48 kHz). CPU cost scales with
   the quality profile; Economy runs on a Pi 4 at moderate polyphony, High matches a desktop.
-- **LA piano** (the voices of Donald D500): each key plays four partials. A recorded hammer attack of 450 ms (seven recordings
-  over the keyboard, transposed by nine semitones at most) lies over a pulse and a saw, six cents apart, whose low-pass
-  filters close as they decay, and a sine an octave up. The velocity opens the filters. The sustain pedal is on or off; a key struck
-  again takes over its own voice. The level of every key is fitted so that the loudness rises evenly over the keyboard.
+- **LA piano** (the voices of Donald D500): each key plays four partials. The hammer is one of seven recordings of hard
+  strikes (the two highest are softer ones), taken from a key about 14 semitones lower and played faster, which makes it shorter and
+  brighter than the piano it comes from. Under it lie, much softer, a pulse and a saw, six cents apart, whose low-pass
+  filters close as they decay, and above them a sine an octave up. The velocity opens the filters. The sustain pedal is on or off; a key struck
+  again takes over its own voice. The level of every key is fitted so that all keys are about equally loud.
 
 ## Voicing
 

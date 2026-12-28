@@ -41,9 +41,9 @@ const std::vector<Instrument>& instruments()
         { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -7.2f },
         { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -7.2f },
         { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -4.2f },
-        // The LA piano: at +9.3 dB C4 at velocity 100 is at -21.5 dB (RMS of the first 200 ms), between the sampled grands.
+        // The LA piano: at +9.3 dB C4 at velocity 100 is at -22.3 dB (RMS of the first 200 ms), between the sampled grands.
         // fxLevelDb as above, measured against the other instruments' values.
-        { Family::LA,     "la_piano",       "LA Piano",            9.3f,  -0.2f },
+        { Family::LA,     "la_piano",       "LA Piano",            9.3f,  -6.4f },
     };
     return all;
 }

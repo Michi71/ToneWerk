@@ -2264,10 +2264,28 @@ TEST_CASE ("The LA piano's body carries a held note", "[audio][la]")
     CHECK (s.late > s.early - 40.0);
 }
 
+// the hammer stands in front of the body: the note falls soon after the strike and starts bright, in the treble too
+TEST_CASE ("The LA piano's hammer stands out", "[audio][la]")
+{
+    for (const int note : { 60, 72, 84 })
+    {
+        const auto s = playLa (note, 100);
+        const auto rms = [&s] (int from, int to) {
+            double sum = 0;
+            for (int i = from; i < to; ++i)
+                sum += double (s.samples[size_t (i)]) * s.samples[size_t (i)];
+            return 10.0 * std::log10 (sum / (to - from) + 1e-30);
+        };
+        const double fall = rms (0, 2400) - rms (12000, 16800); // the first 50 ms against 250 to 350 ms
+        INFO ("note " << note << ": falls by " << fall << " dB");
+        CHECK (fall > 7.0);
+    }
+}
+
 // kKeyLevelDb in engine/adapters/la_engine.cpp
 TEST_CASE ("The LA piano's keys are even", "[audio][la]")
 {
-    checkKeysAreEven ("la_piano", 24, 99, 1.0, 0.3); // without the table 2.4 and 0.42 dB
+    checkKeysAreEven ("la_piano", 24, 99, 1.0, 0.3); // without the table 1.6 and 0.35 dB
 }
 
 TEST_CASE ("The LA voicing controls act", "[audio][la][voicing]")

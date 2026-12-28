@@ -92,15 +92,15 @@ The attacks come from [MuseScore_General.sf2](https://ftp.osuosl.org/pub/musesco
 
 ```json
 { "fonts": { "msg": { "path": "MuseScore_General.sf2", "license": "MIT",
-    "attribution": "MuseScore_General.sf2 v0.2, see packaging/CREDITS.md" } },
+    "attribution": "MuseScore_General.sf2 v0.2: FluidR3 (c) 2000-02 Frank Wen; FluidR3Mono (c) 2014-17 Michael Cowgill; adaptation (c) 2018-19 S. Christian Collins; Temple Blocks (c) 2002 Ethan Winer; Drumline Cymbals (c) 2016 Michael Schorsch" } },
   "samples": [
-    { "id": "la_29", "font": "msg", "program": 0, "key": 29, "category": "attack", "length_ms": 450, "fade_ms": 80 },
-    { "id": "la_40", "font": "msg", "program": 0, "key": 40, "category": "attack", "length_ms": 450, "fade_ms": 80 },
-    { "id": "la_52", "font": "msg", "program": 0, "key": 52, "category": "attack", "length_ms": 450, "fade_ms": 80 },
-    { "id": "la_64", "font": "msg", "program": 0, "key": 64, "category": "attack", "length_ms": 450, "fade_ms": 80 },
-    { "id": "la_76", "font": "msg", "program": 0, "key": 76, "category": "attack", "length_ms": 450, "fade_ms": 80 },
-    { "id": "la_87", "font": "msg", "program": 0, "key": 87, "category": "attack", "length_ms": 450, "fade_ms": 80 },
-    { "id": "la_99", "font": "msg", "program": 0, "key": 99, "category": "attack", "length_ms": 450, "fade_ms": 80 } ] }
+    { "id": "la_29", "font": "msg", "program": 0, "key": 29, "velocity": 120, "category": "attack", "length_ms": 450, "fade_ms": 80 },
+    { "id": "la_40", "font": "msg", "program": 0, "key": 40, "velocity": 120, "category": "attack", "length_ms": 450, "fade_ms": 80 },
+    { "id": "la_52", "font": "msg", "program": 0, "key": 52, "velocity": 120, "category": "attack", "length_ms": 450, "fade_ms": 80 },
+    { "id": "la_64", "font": "msg", "program": 0, "key": 64, "velocity": 120, "category": "attack", "length_ms": 450, "fade_ms": 80 },
+    { "id": "la_76", "font": "msg", "program": 0, "key": 76, "velocity": 120, "category": "attack", "length_ms": 450, "fade_ms": 80 },
+    { "id": "la_87", "font": "msg", "program": 0, "key": 87, "velocity": 120, "category": "attack", "length_ms": 450, "fade_ms": 80 },
+    { "id": "la_99", "font": "msg", "program": 0, "key": 99, "velocity": 120, "category": "attack", "length_ms": 450, "fade_ms": 80 } ] }
 ```
 
 ```sh

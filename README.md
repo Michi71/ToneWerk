@@ -48,7 +48,7 @@ CMake options:
 | Reed pianos | Wurlitzer 200A, Hohner Pianet T | physical model: hammer or pad, reed, electrostatic or magnetic pickup |
 | Hybrid | Hohner Clavinet D6, Splendid Grand Piano, Salamander Grand Piano, Upright Piano KW | hybrid: a short PCM attack crossfades into 48 computed modes per key |
 | Modal (OpenPiano) | Concert Grand, Soft Felt Grand, Bright Hammers, Gentle Touch Grand, Quick Dampers | full physical string model: stiff-string wave equation, Hunt-Crossley hammer, stereo soundboard |
-| LA (Donald D500) | LA Piano | a sampled hammer attack of 450 ms over a synthesised body: pulse, saw and sine through closing low-pass filters |
+| LA (Donald D500) | LA Piano | a sampled hammer, played faster than recorded, over a soft synthesised body: pulse and saw through closing low-pass filters, and a sine |
 
 Nothing has to be installed besides the plugin: the physical models and the modal piano compute everything. The hybrid voice
 banks (37 MB) are compiled into the binary; removing the hybrid instruments removes that
