@@ -67,6 +67,8 @@ footprint. The attacks of the LA piano (seven, 0.3 MB) are compiled in too. The 
 - **Level meter** (in the instrument's header): the output peak of each channel after the limiter and the soft clip, in
   segments from −48 to 0 dBFS; segments over the limiter's threshold (−1.4 dBFS) light red, and **LIM** lights while the
   limiter holds a peak back: then Master, or the preset's level, is higher than the output can carry cleanly.
+  **CPU** below it lights for about a second when a block takes longer to compute than it lasts: then choose a lower quality for
+  the modal pianos or fewer **Voices**. It stays dark while the host renders offline.
 - **Value bars** (Transpose, Tune, Humanize, Velocity, Master): drag sideways, double-click for the default.
 - **Humanize** (0–100 %, default 50 %): every strike scatters a little, so no two notes are bit for bit the same. The velocity
   is multiplied by a random factor exp(σ g); 50 % is the physical presets' hammer-speed scatter (`human.speed` 0.05) carried
