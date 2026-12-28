@@ -239,18 +239,14 @@ target_include_directories(juce_jni PRIVATE
     "${JUCE_DIR}/modules"
     "${ENGINE_DIR}/adapters"
     "${ENGINE_DIR}/fx/src"
-    "${ENGINE_DIR}/tines/src"
-    "${ENGINE_DIR}/reeds/src"
-    "${ENGINE_DIR}/hybrid/src"
-    "${ENGINE_DIR}/modal/src"
-    "${ENGINE_DIR}/modal/include"
     "${ENGINE_DIR}/la"
     "${ENGINE_DIR}/la/include"
     "${SOURCE_DIR}"
     "${BINARY_DATA_DIR}"
-    "${CMAKE_CURRENT_SOURCE_DIR}"   # for JuceHeader.h force-include
+    "${CMAKE_CURRENT_SOURCE_DIR}"   # for JuceHeader.h
     "${ANDROID_NDK}/sources/android/cpufeatures"
 )
+
 
 # JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED suppresses the "No global header file
 # was included!" error from juce_TargetPlatform.h. In a standard JUCE CMake
@@ -300,14 +296,18 @@ target_compile_definitions(juce_jni PRIVATE
     JucePlugin_AAXDisableMultiMono=0
 )
 
-# Engine namespace disambiguation (matches engine/CMakeLists.txt)
+# Engine namespace disambiguation + private include paths (matches engine/CMakeLists.txt)
+# Both COMPILE_DEFINITIONS and INCLUDE_DIRECTORIES must be set in one call per file
+# to avoid the second call silently dropping the first property.
 set_source_files_properties(
     "${ENGINE_DIR}/adapters/tines_engine.cpp"
     "${ENGINE_DIR}/tines/src/core/params.cpp"
     "${ENGINE_DIR}/tines/src/core/tine_designer.cpp"
     "${ENGINE_DIR}/tines/src/core/key_voice.cpp"
     "${ENGINE_DIR}/tines/src/core/engine.cpp"
-    PROPERTIES COMPILE_DEFINITIONS "pmp=pmp_tines")
+    PROPERTIES
+        COMPILE_DEFINITIONS "pmp=pmp_tines"
+        INCLUDE_DIRECTORIES "${ENGINE_DIR}/tines/src")
 
 set_source_files_properties(
     "${ENGINE_DIR}/adapters/reeds_engine.cpp"
@@ -315,7 +315,9 @@ set_source_files_properties(
     "${ENGINE_DIR}/reeds/src/core/reed_designer.cpp"
     "${ENGINE_DIR}/reeds/src/core/key_voice.cpp"
     "${ENGINE_DIR}/reeds/src/core/engine.cpp"
-    PROPERTIES COMPILE_DEFINITIONS "pmp=pmp_reeds")
+    PROPERTIES
+        COMPILE_DEFINITIONS "pmp=pmp_reeds"
+        INCLUDE_DIRECTORIES "${ENGINE_DIR}/reeds/src")
 
 set_source_files_properties(
     "${ENGINE_DIR}/adapters/hybrid_engine.cpp"
@@ -324,7 +326,9 @@ set_source_files_properties(
     "${ENGINE_DIR}/hybrid/src/core/hybrid_bank.cpp"
     "${ENGINE_DIR}/hybrid/src/core/hybrid_player.cpp"
     ${HYBRID_BANK_SOURCES}
-    PROPERTIES COMPILE_DEFINITIONS "pmp=pmp_hybrid")
+    PROPERTIES
+        COMPILE_DEFINITIONS "pmp=pmp_hybrid"
+        INCLUDE_DIRECTORIES "${ENGINE_DIR}/hybrid/src")
 
 set_source_files_properties(
     "${ENGINE_DIR}/adapters/modal_engine.cpp"
@@ -333,7 +337,9 @@ set_source_files_properties(
     "${ENGINE_DIR}/modal/src/piano/ScaleDesign.cpp"
     "${ENGINE_DIR}/modal/src/piano/PianoInstrument.cpp"
     "${ENGINE_DIR}/modal/src/ParallelFor.cpp"
-    PROPERTIES COMPILE_DEFINITIONS "pmp=pmp_modal")
+    PROPERTIES
+        COMPILE_DEFINITIONS "pmp=pmp_modal"
+        INCLUDE_DIRECTORIES "${ENGINE_DIR}/modal/src;${ENGINE_DIR}/modal/include")
 
 # No fast math (matches engine/CMakeLists.txt rule — key_voice.cpp refuses it)
 set_source_files_properties(
