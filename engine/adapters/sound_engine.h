@@ -24,10 +24,12 @@ enum class Family
 };
 
 // The voicing controls on top of the calibrated preset; all 0 is the preset as calibrated. The physical models take the
-// technician's controls, the hybrid voices hardness and the controls on their poles. A control the family has not is ignored.
+// technician's controls, the hybrid voices hardness and the controls on their poles, the LA piano the
+// same four on its filters, envelopes and oscillators. A control the family has not is ignored.
 struct Voicing
 {
-    float hardness = 0;      // [%] all: +100 = brighter (half the contact time; the hybrid voice: 32 velocity steps)
+    float hardness = 0;      // [%] all: +100 = brighter (half the contact time; the hybrid voice: 32 velocity steps;
+                             // LA: the filters one octave further open)
     float hammerMass = 0;    // [%] Tines, Reeds: hammer weight (Pianet: adhesion of the pad)
     float strikePoint = 0;   // [%] Tines, Reeds: contact point along the tine or reed
     float gauge = 0;         // [%] Tines, Reeds: tine diameter or reed thickness (re-tuned)
@@ -35,9 +37,9 @@ struct Voicing
     float pickupOffset = 0;  // [x0/width] Tines, Reeds: pickup offset added to the preset ("bark")
     float tonebarDetune = 0; // [cent] Tines: tonebar tuning
     float damperRelease = 0; // [%] Tines, Reeds: decay time with the damper on
-    float decay = 0;         // [%] Hybrid: T60 of every mode x 2^(decay/100)
-    float unison = 0;        // [%] Hybrid: spread of the modes of one partial
-    float stretch = 0;       // [cent/octave] Hybrid: stretch about C4
+    float decay = 0;         // [%] Hybrid: T60 of every mode x 2^(decay/100); LA: the decay of the body likewise
+    float unison = 0;        // [%] Hybrid: spread of the modes of one partial; LA: detuning of pulse and saw
+    float stretch = 0;       // [cent/octave] Hybrid, LA: stretch about C4
     // Modal (OpenPiano) voicing — offsets from the preset base; all 0 = preset as calibrated
     float modalHammer   = 0; // [%] hammer hardness: preset × 2^(modalHammer/100)
     float modalDynamics = 0; // [%] dynamics curve: preset + modalDynamics/100; result clamped ≥ 0.1
@@ -53,7 +55,7 @@ struct Setup
     Voicing voicing;
     double trimDb = 0.0;   // level on top of the preset
     bool strikeScatter = false; // the engine's own scatter of the hammer speed (off: the plugin's Humanize does it)
-    int maxVoices = 0;     // polyphony limit (0: every key); over it the quietest voice fades out in 20-30 ms
+    int maxVoices = 0;     // polyphony limit (0: every key); over it the quietest voice fades out in 20-30 ms (LA: 3 ms)
 
     // Modal engine quality: trades CPU for physical accuracy.
     // Economy: board 1.2 kHz / strings 4 kHz, no horizontal/longitudinal/duplex — Pi 4 at high polyphony
@@ -79,7 +81,7 @@ public:
     virtual ~SoundEngine() = default;
 
     // the rate the engine computes at for a host rate: the physical models at their calibration rate (44.1 kHz), the hybrid
-    // voices at the host rate (they resample their banks themselves)
+    // voices at the host rate (they resample their banks themselves), the LA piano at twice the host rate below 88.2 kHz
     virtual double rateFor (double hostRate) const = 0;
     // prepares the engine for a rate (rateFor); not real-time safe
     virtual void prepare (double rate) = 0;

@@ -89,7 +89,7 @@ footprint. The attacks of the LA piano (seven, 0.3 MB) are compiled in too. The 
   string frequency maximum, oversampling, horizontal/longitudinal/duplex coupling and far-end impedance. Selecting a profile
   copies its values into the Custom controls as a starting point.
 - **Voices** (polyphony): *All* (default) or a limit of 64 … 8 keys for slower computers. Over the limit a new key makes the
-  quietest voice fade out in 20–30 ms without a click (a released key before a held one). Changing it rebuilds the instrument.
+  quietest voice fade out in 20–30 ms (the LA piano in 3 ms) without a click (a released key before a held one). Changing it rebuilds the instrument.
   Measured on an Apple M4 Max at 48 kHz with the effect chain and the reverb on, every key held with the pedal costs 4–9 % of
   one core (the Salamander the most), with 16 voices 2–4 %. The modal piano needs far more: at Medium 36 % for eight keys,
   74–78 % for every key and 30 % with 16 voices. The LA piano lies between: 5 % for eight keys, 40 % for every key and 8 % with

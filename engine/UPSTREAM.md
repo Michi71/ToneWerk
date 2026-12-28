@@ -109,6 +109,6 @@ python3 ToneWerk/engine/tools/make_la_attacks.py attacks ToneWerk/engine/la/atta
 ```
 
 Licences: GPL-3.0-or-later, every ToneWerk source with its SPDX header. `reeds/src/core/pickup_tables.h` holds the tables of
-[openwurli](https://github.com/hal0zer0/openwurli) (GPL-3.0-or-later). `engine/modal/` is AGPLv3 (OpenPiano), `engine/la/include` AGPL-3.0-or-later (Donald D500); `engine/la/attacks.inc` is derived from
+[openwurli](https://github.com/hal0zer0/openwurli) (GPL-3.0-or-later). `engine/modal/` is AGPLv3 (OpenPiano), `engine/la/include` AGPL-3.0-or-later (Donald D500, with its `LICENSE`); `engine/la/attacks.inc` is derived from
 MuseScore_General (MIT, notices in [packaging/CREDITS.md](../packaging/CREDITS.md)).
 The banks are covered by the licences of their recordings ([docs/INSTRUMENTS.md](../docs/INSTRUMENTS.md)).
