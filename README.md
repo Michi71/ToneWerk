@@ -8,7 +8,7 @@ Electric and acoustic keyboards as a plugin and standalone app, with an MK8 effe
 Mark 7, Mark 8 and Sparkle Top and the Wurlitzer 200A and Hohner Pianet T (physical models), the Hohner Clavinet D6, the
 Splendid and Salamander grands and an upright piano (hybrid voices: a sampled attack that turns into computed modes), and a
 Grand Piano and Upright Piano (full physical string model via OpenPiano). The list, the voicing controls and the licences are in [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md). Built with [JUCE](https://juce.com) on the [Pamplejuce](https://github.com/sudara/pamplejuce)
-template for **macOS, Linux and Windows** as **VST3, AU (macOS), CLAP and Standalone**.
+template for **macOS, Linux and Windows** as **VST3, AU (macOS), CLAP, LV2 (Linux) and Standalone**.
 
 ## Repository layout
 
@@ -160,9 +160,9 @@ footprint. The engines render mono; the modal piano is stereo. The effect chain 
 
 ## CI
 
-`.github/workflows/build.yml` builds and tests on macOS (universal), Linux and Windows, validates the VST3 with pluginval
+`.github/workflows/build.yml` builds and tests on macOS (universal), Linux x86-64, Linux aarch64 and Windows, validates the VST3 with pluginval
 (strictness 10) and uploads one zip per platform. The compiles come from sccache (GitHub's cache); link-time optimisation, whose
-links cannot be cached and took most of a build, is on only for a `v*` tag, which creates a release with the three zips (each with `LICENSE` and
+links cannot be cached and took most of a build, is on only for a `v*` tag, which creates a release with the four zips (each with `LICENSE` and
 `packaging/CREDITS.md`); its text is `packaging/RELEASE_NOTES.md`, so update that file and `VERSION` before tagging. A tag with a hyphen (`v0.3.0-beta1`) makes a pre-release. On a tag, and on a
 run started by hand, the macOS bundles are signed with a Developer ID and notarized by Apple ([docs/signing.md](docs/signing.md)); all other
 builds are signed ad hoc. The Windows builds are not signed:
