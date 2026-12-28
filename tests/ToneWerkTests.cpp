@@ -933,7 +933,7 @@ TEST_CASE ("Loud chords stay out of the soft clip", "[audio][levels]")
     plugin.setRateAndBufferSizeDetails (48000.0, 512);
     plugin.prepareToPlay (48000.0, 512);
     setParam (plugin, tw::ids::humanize, 0.0f); // measurements at the nominal velocity
-    for (const char* id : { "wurli", "clavinet", "mark8", "salamander" })
+    for (const char* id : { "wurli", "clavinet", "mark8", "salamander", "la_piano" })
     {
         REQUIRE (tw::instrumentIndex (id) >= 0);
         setParam (plugin, tw::ids::instrument, float (tw::instrumentIndex (id)));
@@ -1214,72 +1214,94 @@ TEST_CASE ("The modal piano allocates nothing while it plays", "[audio][modal][r
     CHECK (allocations == 0);
 }
 
-// no key stands out of its neighbours (engine/modal/src/piano/KeyLevels.h): the loudness of the first half second, K-weighted
-// (ITU-R BS.1770), against the median of the six keys on each side. Without the correction: rms 3 dB, the worst key 8 dB.
+namespace
+{
+    // the loudness of the first half second of each key at velocity 100 [dB], K-weighted (ITU-R BS.1770)
+    std::vector<double> keyLevels (const char* id, int first, int last)
+    {
+        struct Biquad
+        {
+            double b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+            double operator() (double x)
+            {
+                const double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+                x2 = x1;
+                x1 = x;
+                y2 = y1;
+                y1 = y;
+                return y;
+            }
+        };
+        tw::VoiceConfig config;
+        config.instrument = tw::instrumentIndex (id);
+        REQUIRE (config.instrument >= 0);
+        tw::InstrumentVoice voice (config);
+        voice.prepare (48000.0, 512);
+
+        std::vector<double> level;
+        std::vector<float> l (512), r (512);
+        for (int note = first; note <= last; ++note)
+        {
+            voice.allNotesOff();
+            voice.noteOn (note, 100);
+            double energy = 0;
+            Biquad shelf[2], highpass[2];
+            for (int ch = 0; ch < 2; ++ch)
+            {
+                shelf[ch] = { 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585 };
+                highpass[ch] = { 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };
+            }
+            for (int b = 0; b < 47; ++b)
+            {
+                voice.render (l.data(), r.data(), 512);
+                for (size_t i = 0; i < l.size(); ++i)
+                {
+                    const double yl = highpass[0](shelf[0](double (l[i]))), yr = highpass[1](shelf[1](double (r[i])));
+                    energy += yl * yl + yr * yr;
+                }
+            }
+            level.push_back (10.0 * std::log10 (energy + 1e-15));
+        }
+        return level;
+    }
+
+    // each key against the median of the six keys on each side [dB]
+    std::vector<double> keyDeviations (const std::vector<double>& level)
+    {
+        std::vector<double> deviations;
+        const int keys = int (level.size());
+        for (int k = 0; k < keys; ++k)
+        {
+            std::vector<double> around;
+            for (int j = std::max (0, k - 6); j <= std::min (keys - 1, k + 6); ++j)
+                if (j != k)
+                    around.push_back (level[size_t (j)]);
+            std::sort (around.begin(), around.end());
+            deviations.push_back (level[size_t (k)] - around[around.size() / 2]);
+        }
+        return deviations;
+    }
+
+    void checkKeysAreEven (const char* id, int first, int last, double worst, double rmsLimit)
+    {
+        const auto deviations = keyDeviations (keyLevels (id, first, last));
+        double sum = 0;
+        for (size_t k = 0; k < deviations.size(); ++k)
+        {
+            INFO ("note " << first + int (k) << ": " << deviations[k] << " dB against its neighbours");
+            CHECK (std::abs (deviations[k]) < worst);
+            sum += deviations[k] * deviations[k];
+        }
+        const double rms = std::sqrt (sum / double (deviations.size()));
+        INFO ("rms " << rms << " dB");
+        CHECK (rms < rmsLimit);
+    }
+}
+
+// no key stands out of its neighbours (engine/modal/src/piano/KeyLevels.h). Without the correction: rms 3 dB, the worst key 8 dB.
 TEST_CASE ("The modal piano's keys are even", "[audio][modal]")
 {
-    struct Biquad
-    {
-        double b0, b1, b2, a1, a2, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-        double operator() (double x)
-        {
-            const double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
-            x2 = x1;
-            x1 = x;
-            y2 = y1;
-            y1 = y;
-            return y;
-        }
-    };
-    tw::VoiceConfig config;
-    config.instrument = tw::instrumentIndex ("concert-grand");
-    REQUIRE (config.instrument >= 0);
-    tw::InstrumentVoice voice (config);
-    voice.prepare (48000.0, 512);
-
-    constexpr int first = 24, last = 99; // C1 to D sharp 7: above, a key's level depends on the quality
-    std::vector<double> level;
-    std::vector<float> l (512), r (512);
-    for (int note = first; note <= last; ++note)
-    {
-        voice.allNotesOff();
-        voice.noteOn (note, 100);
-        double energy = 0;
-        Biquad shelf[2], highpass[2];
-        for (int ch = 0; ch < 2; ++ch)
-        {
-            shelf[ch] = { 1.53512485958697, -2.69169618940638, 1.19839281085285, -1.69065929318241, 0.73248077421585 };
-            highpass[ch] = { 1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621 };
-        }
-        for (int b = 0; b < 47; ++b)
-        {
-            voice.render (l.data(), r.data(), 512);
-            for (size_t i = 0; i < l.size(); ++i)
-            {
-                const double yl = highpass[0](shelf[0](double (l[i]))), yr = highpass[1](shelf[1](double (r[i])));
-                energy += yl * yl + yr * yr;
-            }
-        }
-        level.push_back (10.0 * std::log10 (energy + 1e-15));
-    }
-
-    double sum = 0;
-    const int keys = int (level.size());
-    for (int k = 0; k < keys; ++k)
-    {
-        std::vector<double> around;
-        for (int j = std::max (0, k - 6); j <= std::min (keys - 1, k + 6); ++j)
-            if (j != k)
-                around.push_back (level[size_t (j)]);
-        std::sort (around.begin(), around.end());
-        const double deviation = level[size_t (k)] - around[around.size() / 2];
-        INFO ("note " << first + k << ": " << deviation << " dB against its neighbours");
-        CHECK (std::abs (deviation) < 4.0);
-        sum += deviation * deviation;
-    }
-    const double rms = std::sqrt (sum / keys);
-    INFO ("rms " << rms << " dB");
-    CHECK (rms < 1.2);
+    checkKeysAreEven ("concert-grand", 24, 99, 4.0, 1.2); // C1 to D sharp 7: above, a key's level depends on the quality
 }
 
 TEST_CASE ("The polyphony choices map to voice limits", "[parameters][polyphony]")
@@ -2135,4 +2157,113 @@ TEST_CASE ("The LA piano allocates nothing while it plays", "[audio][la][realtim
     }
     const int allocations = counter.count();
     CHECK (allocations == 0);
+}
+
+namespace
+{
+    struct LaSound
+    {
+        double level = 0.0, bright = 0.0; // the first second: RMS [dB], first difference over RMS [dB]
+        double early = 0.0, late = 0.0;   // RMS of the first 200 ms and from 2.0 to 2.5 s [dB]
+        std::vector<float> samples;
+    };
+    LaSound playLa (int note, int velocity, const tw::engines::Voicing& voicing = {})
+    {
+        auto voice = laVoice (0, voicing);
+        voice->noteOn (note, velocity);
+        LaSound s;
+        std::vector<float> l (512), r (512);
+        for (int b = 0; b < 235; ++b)
+        {
+            voice->render (l.data(), r.data(), 512);
+            s.samples.insert (s.samples.end(), l.begin(), l.end());
+        }
+        const auto rms = [&s] (size_t from, size_t to) {
+            double sum = 0;
+            for (size_t i = from; i < to; ++i)
+                sum += double (s.samples[i]) * s.samples[i];
+            return 10.0 * std::log10 (sum / double (to - from) + 1e-30);
+        };
+        s.level = rms (0, 48000);
+        s.early = rms (0, 9600);
+        s.late = rms (96000, 120000);
+        double diff = 0;
+        for (size_t i = 1; i < 48000; ++i)
+            diff += std::pow (double (s.samples[i]) - s.samples[i - 1], 2.0);
+        s.bright = 10.0 * std::log10 (diff / 48000.0 + 1e-30) - s.level;
+        return s;
+    }
+    // the frequency nearest to a key's: the strongest of a fine grid of single-bin transforms, 0.5 to 1.5 s [cents off the key]
+    double laPitchCents (int note, const tw::engines::Voicing& voicing)
+    {
+        const auto s = playLa (note, 100, voicing);
+        double best = 0, bestPower = 0;
+        for (double cents = -100.0; cents <= 100.0; cents += 0.5)
+        {
+            const double w = juce::MathConstants<double>::twoPi * 440.0 * std::exp2 ((note - 69 + cents / 100.0) / 12.0) / 48000.0;
+            double re = 0, im = 0;
+            for (int i = 0; i < 48000; ++i)
+            {
+                const double x = s.samples[size_t (24000 + i)] * (0.5 - 0.5 * std::cos (juce::MathConstants<double>::twoPi * i / 48000.0));
+                re += x * std::cos (w * i);
+                im += x * std::sin (w * i);
+            }
+            if (re * re + im * im > bestPower)
+                best = cents, bestPower = re * re + im * im;
+        }
+        return best;
+    }
+}
+
+TEST_CASE ("The LA piano gets brighter with the velocity", "[audio][la]")
+{
+    for (const int note : { 36, 60, 84 })
+    {
+        const auto soft = playLa (note, 40), hard = playLa (note, 120);
+        INFO ("note " << note << ": brightness " << soft.bright << " -> " << hard.bright << " dB, level " << soft.level << " -> " << hard.level);
+        CHECK (hard.bright > soft.bright + 3.0);
+        CHECK (hard.level > soft.level + 3.0);
+    }
+}
+
+TEST_CASE ("The LA piano's body carries a held note", "[audio][la]")
+{
+    const auto s = playLa (60, 100);
+    INFO ("first 200 ms " << s.early << " dB, 2.0 to 2.5 s " << s.late << " dB");
+    CHECK (s.late > s.early - 40.0);
+}
+
+// kKeyLevelDb in engine/adapters/la_engine.cpp
+TEST_CASE ("The LA piano's keys are even", "[audio][la]")
+{
+    checkKeysAreEven ("la_piano", 24, 99, 3.0, 1.2);
+}
+
+TEST_CASE ("The LA voicing controls act", "[audio][la][voicing]")
+{
+    using tw::engines::Voicing;
+    const auto with = [] (float Voicing::* control, float value) {
+        Voicing v;
+        v.*control = value;
+        return v;
+    };
+    const auto neutral = playLa (60, 100);
+    CHECK (playLa (60, 100, with (&Voicing::hardness, 100)).bright > neutral.bright + 1.0);
+    CHECK (playLa (60, 100, with (&Voicing::hardness, -100)).bright < neutral.bright - 1.0);
+    CHECK (playLa (60, 100, with (&Voicing::decay, 100)).late > neutral.late + 3.0);
+    const bool detuned = playLa (60, 100, with (&Voicing::unison, 200)).samples != neutral.samples;
+    CHECK (detuned);
+    // 20 cents per octave from C4: 60 cents at C7
+    const auto stretched = with (&Voicing::stretch, 20);
+    CHECK (std::abs (laPitchCents (96, stretched) - laPitchCents (96, {}) - 60.0) < 5.0);
+    CHECK (std::abs (laPitchCents (60, stretched) - laPitchCents (60, {})) < 1.0);
+}
+
+// prints what kKeyLevelDb is fitted to (hidden: ./Tests "[.lakeys]")
+TEST_CASE ("LA key levels", "[.lakeys]")
+{
+    juce::String line;
+    for (const double level : keyLevels ("la_piano", 21, 108))
+        line << juce::String (level, 2) << " ";
+    WARN (line);
 }

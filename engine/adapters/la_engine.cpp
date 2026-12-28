@@ -19,6 +19,20 @@ namespace
     constexpr int kFirstKey = 21, kLastKey = 108, kKeys = kLastKey - kFirstKey + 1;
     constexpr const char* kPreset = "la_piano";
 
+    // The level of each key [dB]: the recordings and the borders between them leave steps of up to 3 dB. Fitted so that the
+    // K-weighted loudness of the first half second at velocity 100 (./Tests "[.lakeys]") lies on a straight line over the
+    // keys. Fit again after a change of the patch or the attacks: add what each key is away from the line.
+    constexpr float kKeyLevelDb[kKeys] = {
+        1.07f, 1.00f, 0.73f, 0.66f, 0.66f, 0.56f, 0.50f, 0.39f, 0.35f, 0.32f, 0.17f, 0.16f,
+        -0.04f, 0.05f, -1.03f, -0.97f, -0.83f, -0.87f, -0.75f, -0.88f, -0.74f, -0.67f, -0.60f, -0.71f,
+        -0.60f, -0.59f, -1.68f, -1.61f, -1.61f, -1.53f, -1.49f, -1.37f, -1.35f, -1.27f, -1.20f, -1.17f,
+        -1.03f, -1.02f, 1.45f, 1.43f, 1.47f, 1.47f, 1.41f, 1.37f, 1.29f, 1.25f, 1.04f, 0.93f,
+        0.96f, 0.82f, 1.22f, 1.20f, 1.31f, 1.36f, 1.44f, 1.47f, 1.53f, 1.53f, 1.55f, 1.54f,
+        1.53f, -0.19f, -0.24f, -0.30f, -0.33f, -0.30f, -0.27f, -0.25f, -0.24f, -0.26f, -0.36f, -0.43f,
+        -0.40f, -1.13f, -1.09f, -1.05f, -1.04f, -0.97f, -0.83f, -0.73f, -0.67f, -0.53f, -0.36f, -0.24f,
+        -0.10f, 0.10f, 0.24f, 0.44f,
+    };
+
     // the attack recorded nearest to a key; half way between two the lower one
     int attackFor (int note)
     {
@@ -29,15 +43,15 @@ namespace
         return best;
     }
 
-    la::PatchSpec patchFor (int note)
+    la::PatchSpec patchFor (int note, const Voicing& voicing)
     {
         // the attack: hammer and first half second
         la::PartialSpec attack;
         attack.sample = attackFor (note);
-        attack.velo_sens = 0.35f;
+        attack.velo_sens = 0.45f;
         attack.tvf.cutoff_hz = 9000.0f;
         attack.tvf.keyfollow = 0.3f;
-        attack.tvf.velo_octaves = 2.0f;
+        attack.tvf.velo_octaves = 2.5f;
         attack.tva.time = { 0.0f, 0.25f, 0.2f, 0.1f, 0.08f };
         attack.tva.level = { 1.0f, 0.7f, 0.3f };
         attack.tva.sustain = 0.0f;
@@ -45,17 +59,17 @@ namespace
         // the body: a pulse and a saw beating against each other, both through a closing low-pass
         la::PartialSpec pulse;
         pulse.waveform = la::Waveform::kSquare;
-        pulse.duty = 0.35f;
-        pulse.level = 0.35f;
+        pulse.duty = 0.3f;
+        pulse.level = 0.2f;
         pulse.fine_cents = -3.0f;
-        pulse.velo_sens = 0.35f;
-        pulse.tva.time = { 0.004f, 0.6f, 2.5f, 5.0f, 0.12f };
-        pulse.tva.level = { 1.0f, 0.5f, 0.2f };
+        pulse.velo_sens = 0.45f;
+        pulse.tva.time = { 0.004f, 0.9f, 2.5f, 5.0f, 0.12f };
+        pulse.tva.level = { 1.0f, 0.45f, 0.14f };
         pulse.tva.sustain = 0.0f;
         pulse.tva_time_kf = 0.35f;
-        pulse.tvf.cutoff_hz = 1800.0f;
-        pulse.tvf.keyfollow = 0.5f;
-        pulse.tvf.velo_octaves = 2.5f;
+        pulse.tvf.cutoff_hz = 2600.0f;
+        pulse.tvf.keyfollow = 0.35f;
+        pulse.tvf.velo_octaves = 3.0f;
         pulse.tvf.env_octaves = 1.5f;
         pulse.tvf.env.time = pulse.tva.time;
         pulse.tvf.env.level = pulse.tva.level;
@@ -63,25 +77,42 @@ namespace
         pulse.tvf.env_time_kf = 0.35f;
         la::PartialSpec saw = pulse;
         saw.waveform = la::Waveform::kSaw;
-        saw.level = 0.22f;
+        saw.level = 0.13f;
         saw.fine_cents = 3.0f;
-        saw.tvf.cutoff_hz = 1400.0f;
+        saw.tvf.cutoff_hz = 2000.0f;
 
         // the glassy top
         la::PartialSpec glass;
         glass.waveform = la::Waveform::kSine;
-        glass.level = 0.18f;
+        glass.level = 0.12f;
         glass.coarse = 12.0f;
-        glass.velo_sens = 0.5f;
+        glass.velo_sens = 0.6f;
         glass.tvf.on = false;
         glass.tva.time = { 0.002f, 0.4f, 1.2f, 2.0f, 0.12f };
         glass.tva.level = { 1.0f, 0.4f, 0.15f };
         glass.tva.sustain = 0.0f;
         glass.tva_time_kf = 0.35f;
 
+        // the voicing controls; all 0 is the patch above
+        const float brightness = std::exp2 (voicing.hardness / 100.0f), length = std::exp2 (voicing.decay / 100.0f);
+        for (auto* partial : { &attack, &pulse, &saw, &glass })
+        {
+            partial->tvf.cutoff_hz *= brightness;
+            partial->fine_cents *= 1.0f + voicing.unison / 100.0f;
+            partial->pitch_keyfollow = 1.0f + voicing.stretch / 1200.0f;
+            if (partial != &attack)
+                for (size_t t = 1; t <= 3; ++t) // the decay: T2 to T4
+                {
+                    partial->tva.time[t] *= length;
+                    partial->tvf.env.time[t] *= length;
+                }
+        }
+
         la::PatchSpec p;
         p.key_mode = la::KeyMode::kDual;
         p.wheel_vibrato_cents = 0.0f;
+        for (auto& tone : p.tone)
+            tone.level = la::curves::db_to_gain (kKeyLevelDb[note - kFirstKey]);
         p.tone[la::kUpper].structure = 3; // sample + synth
         p.tone[la::kUpper].partial = { attack, pulse };
         p.tone[la::kLower].structure = 1; // synth + synth
@@ -107,7 +138,7 @@ namespace
                 bank_.add (std::move (s));
             }
             for (int k = 0; k < kKeys; ++k)
-                patches_[size_t (k)] = patchFor (kFirstKey + k);
+                patches_[size_t (k)] = patchFor (kFirstKey + k, setup.voicing);
         }
 
         // twice the host rate keeps the aliases of the pulse and the saw down; the plugin's resampler brings it back within

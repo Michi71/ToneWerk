@@ -41,7 +41,9 @@ const std::vector<Instrument>& instruments()
         { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -7.2f },
         { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -7.2f },
         { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -4.2f },
-        { Family::LA,     "la_piano",       "LA Piano",            0.0f,   0.0f },
+        // The LA piano: at +9.3 dB C4 at velocity 100 is at -21.5 dB (RMS of the first 200 ms), between the sampled grands.
+        // fxLevelDb as above, measured against the other instruments' values.
+        { Family::LA,     "la_piano",       "LA Piano",            9.3f,  -0.2f },
     };
     return all;
 }
@@ -148,7 +150,7 @@ juce::String voicingLabel (const juce::String& id, Family family)
 
 juce::String parameterHelp (const juce::String& id, Family family)
 {
-    const bool tines = family == Family::Tines, hybrid = family == Family::Hybrid;
+    const bool tines = family == Family::Tines, hybrid = family == Family::Hybrid, la = family == Family::LA;
     struct Help
     {
         const char* id;
@@ -170,7 +172,8 @@ juce::String parameterHelp (const juce::String& id, Family family)
         { ids::customFarEnd,       "Far-end string coupling strength for the Custom quality profile (0 – 1)." },
         { ids::transpose, "Shifts the keys by semitones." },
         { ids::tune, "The pitch of the whole instrument in cents, to a band's or a recording's reference." },
-        { ids::hardness, hybrid ? "Hammer hardness: the timbre of a harder or softer strike (32 velocity steps per 100 %)."
+        { ids::hardness, la ? "How far the filters open: +100 % is one octave brighter, attack and body alike."
+                       : hybrid ? "Hammer hardness: the timbre of a harder or softer strike (32 velocity steps per 100 %)."
                                 : "Hardness of the hammer tip or felt: +100 % halves the contact time, a brighter attack." },
         { ids::hammerMass, "Hammer weight (the Pianet: how firmly the pad sticks): heavier strikes longer and darker." },
         { ids::strikePoint, tines ? "Where the hammer meets the tine: changes which overtones the strike excites."
@@ -187,8 +190,9 @@ juce::String parameterHelp (const juce::String& id, Family family)
         { ids::modalAge,      "Piano wear: 0 is a new instrument, 100 is old with drift, inharmonicity and mechanical noise." },
         { ids::modalRoom,     "Early reflections of the room around the piano (0 = dry, 100 = full room). Added on top of the preset." },
         { ids::modalAction,   "Offset from the preset's key, hammer and damper mechanical noises: 0 = preset default, −100 = silent, +100 = exaggerated. Physically modelled resonances, not noise." },
-        { ids::decay, "Decay time of every mode: +100 % doubles it." },
-        { ids::unison, "Spread of the strings of one note: more beating and shimmer." },
+        { ids::decay, la ? "Decay time of the synthesised body: +100 % doubles it." : "Decay time of every mode: +100 % doubles it." },
+        { ids::unison, la ? "Detuning of the two oscillators of the body: more beating and shimmer."
+                         : "Spread of the strings of one note: more beating and shimmer." },
         { ids::stretch, "Stretch tuning about C4, in cents per octave." },
         { ids::fxOn, "The whole MK8 effect chain on or off (the reverb has its own switch)." },
         { ids::fxDrive, "Preamp drive: diode saturation, from clean to growl." },
