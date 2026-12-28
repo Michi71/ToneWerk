@@ -31,6 +31,8 @@ defaults:
 jobs:
   build:
     name: ${{ matrix.name }}
+    # Skip desktop builds on the Android-only branch — it exists solely to run build-android.yml
+    if: github.head_ref != 'feature/android-standalone-build' && github.ref != 'refs/heads/feature/android-standalone-build'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
