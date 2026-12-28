@@ -129,41 +129,32 @@ set(BINARY_DATA_SOURCES
     "${DEMO_DIR}/ToneWerk-Blues.mid"
 )
 
-# Generate BinaryData.h and BinaryData.cpp using JUCE's BinaryDataBuilder
-# (available as a command-line tool in JUCE/extras/Build/BinaryDataBuilder)
-# For Android builds we rely on the JUCE module's own BinaryData mechanism:
-# juce_audio_plugin_client_Standalone.cpp includes JuceHeader.h which pulls
-# in BinaryData.h. We generate the files here with a CMake script.
 set(BINARY_DATA_H   "${BINARY_DATA_DIR}/BinaryData.h")
 set(BINARY_DATA_CPP "${BINARY_DATA_DIR}/BinaryData.cpp")
 
-find_program(JUCE_BINARY_BUILDER
-    NAMES BinaryDataBuilder BinaryDataBuilder
-    PATHS "${JUCE_DIR}/extras/Build/BinaryDataBuilder"
-          "${JUCE_DIR}/extras/BinaryDataBuilder"
-    NO_DEFAULT_PATH)
-
-if(JUCE_BINARY_BUILDER)
-    add_custom_command(
-        OUTPUT "${BINARY_DATA_H}" "${BINARY_DATA_CPP}"
-        COMMAND "${JUCE_BINARY_BUILDER}" "${BINARY_DATA_DIR}" ToneWerkAssets ${BINARY_DATA_SOURCES}
-        DEPENDS ${BINARY_DATA_SOURCES}
-        COMMENT "Generating BinaryData"
-        VERBATIM)
-else()
-    # Fallback: generate a minimal BinaryData stub via cmake -P script.
-    # This embeds the files using xxd-style hex encoding.
-    set(GENERATE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/generate_binary_data.cmake")
-    add_custom_command(
-        OUTPUT "${BINARY_DATA_H}" "${BINARY_DATA_CPP}"
-        COMMAND ${CMAKE_COMMAND}
-            -DOUTPUT_DIR=${BINARY_DATA_DIR}
-            -DSOURCES="${BINARY_DATA_SOURCES}"
-            -P "${GENERATE_SCRIPT}"
-        DEPENDS ${BINARY_DATA_SOURCES} "${GENERATE_SCRIPT}"
-        COMMENT "Generating BinaryData (cmake fallback)"
-        VERBATIM)
+# Generate BinaryData at configure time so BinaryData.h is available immediately
+# for the force-included JuceHeader.h. The cmake -P script embeds assets as C arrays.
+set(GENERATE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/generate_binary_data.cmake")
+execute_process(
+    COMMAND ${CMAKE_COMMAND}
+        -DOUTPUT_DIR=${BINARY_DATA_DIR}
+        "-DSOURCES=${BINARY_DATA_SOURCES}"
+        -P "${GENERATE_SCRIPT}"
+    RESULT_VARIABLE _bd_result
+)
+if(NOT _bd_result EQUAL 0)
+    message(FATAL_ERROR "BinaryData generation failed (exit code ${_bd_result})")
 endif()
+# Also regenerate at build time if assets change
+add_custom_command(
+    OUTPUT "${BINARY_DATA_H}" "${BINARY_DATA_CPP}"
+    COMMAND ${CMAKE_COMMAND}
+        -DOUTPUT_DIR=${BINARY_DATA_DIR}
+        "-DSOURCES=${BINARY_DATA_SOURCES}"
+        -P "${GENERATE_SCRIPT}"
+    DEPENDS ${BINARY_DATA_SOURCES} "${GENERATE_SCRIPT}"
+    COMMENT "Regenerating BinaryData"
+    VERBATIM)
 
 # ── Main shared library ───────────────────────────────────────────────────────
 enable_language(ASM)
@@ -257,7 +248,15 @@ target_include_directories(juce_jni PRIVATE
     "${ENGINE_DIR}/la/include"
     "${SOURCE_DIR}"
     "${BINARY_DATA_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}"   # for JuceHeader.h force-include
     "${ANDROID_NDK}/sources/android/cpufeatures"
+)
+
+# Force-include JuceHeader.h before every TU so JUCE's platform detection
+# (juce_TargetPlatform.h) runs before any JUCE module header is seen.
+# This is what the JUCE CMake API does automatically via its own machinery.
+target_compile_options(juce_jni PRIVATE
+    "-include${CMAKE_CURRENT_SOURCE_DIR}/JuceHeader.h"
 )
 
 # Engine namespace disambiguation (matches engine/CMakeLists.txt)
