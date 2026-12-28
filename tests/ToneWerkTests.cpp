@@ -1944,3 +1944,20 @@ TEST_CASE ("The demo player takes the instrument along when it seeks", "[demo]")
     player.play();
     CHECK (program() == grand);
 }
+
+TEST_CASE ("The CPU overload flag is set when a block exceeds its budget", "[audio][cpu]")
+{
+    // A block of 1 sample at 1 MHz gives a budget of 1 µs — shorter than any real processBlock call.
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (1'000'000.0, 1);
+    plugin.prepareToPlay (1'000'000.0, 1);
+    REQUIRE (waitForInstrument (plugin, 1));
+
+    juce::AudioBuffer<float> buf (2, 1);
+    juce::MidiBuffer midi;
+    buf.clear();
+    plugin.processBlock (buf, midi);
+
+    const auto level = plugin.takeOutputLevel();
+    CHECK (level.cpuOverload);
+}

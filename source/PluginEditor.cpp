@@ -134,13 +134,21 @@ private:
 
 // the output level as in the design: its peak in dB, a row of segments per channel from -48 to 0 dBFS (peak, falling back
 // slowly; red over the limiter's threshold) and LIM, lit while the limiter holds a peak back
-class LevelMeter : public juce::Component, public juce::SettableTooltipClient, private juce::Timer
+class LevelMeter : public juce::Component, public juce::TooltipClient, private juce::Timer
 {
 public:
     explicit LevelMeter (PluginProcessor& p) : processor_ (p)
     {
-        setTooltip ("Output level, -48 to 0 dBFS. Red is over the limiter's threshold; LIM lights while it holds a peak back.");
         startTimerHz (30);
+    }
+    juce::String getTooltip() override
+    {
+        const float y = getMouseXYRelative().y;
+        if (y >= 32.0f && y < 50.0f)
+            return "LIM: lights while the limiter holds a peak back.";
+        if (y >= 50.0f)
+            return utf8 ("CPU: lights when a block takes longer than its real-time budget \xe2\x80\x94 choose a lower quality or fewer voices.");
+        return "Output level, -48 to 0 dBFS. Red is over the limiter's threshold.";
     }
     void paint (juce::Graphics& g) override
     {
@@ -167,6 +175,7 @@ public:
         drawText (g, minus + "12", 16.0f + 6.8f * 0.75f * float (kSegments) - 6.0f, 69.0f, 9.0f, dim);
         drawText (g, "0", 16.0f + 6.8f * float (kSegments) - 6.0f, 69.0f, 9.0f, dim);
         drawText (g, "LIM", 208.0f, 36.0f, 9.0f, limiting_ > 0 ? hot : dim, limiting_ > 0);
+        drawText (g, "CPU", 208.0f, 54.0f, 9.0f, overloaded_ > 0 ? hot : dim, overloaded_ > 0);
     }
 
 private:
@@ -184,15 +193,18 @@ private:
         level_[1] = juce::jmax (now.right, level_[1] * fall);
         const int was = limiting_;
         limiting_ = now.limiterGain < 0.999f ? 9 : juce::jmax (0, limiting_ - 1); // stays lit for 0.3 s
+        const int wasOvl = overloaded_;
+        overloaded_ = now.cpuOverload ? 30 : juce::jmax (0, overloaded_ - 1); // stays lit for ~1 s at 30 Hz
         const bool moved = std::abs (position (level_[0]) - position (before[0])) > 1e-4f
                            || std::abs (position (level_[1]) - position (before[1])) > 1e-4f;
-        if (moved || (was > 0) != (limiting_ > 0))
+        if (moved || (was > 0) != (limiting_ > 0) || (wasOvl > 0) != (overloaded_ > 0))
             repaint();
     }
 
     PluginProcessor& processor_;
     float level_[2] { 0.0f, 0.0f };
     int limiting_ = 0;
+    int overloaded_ = 0;
 };
 
 // a bool parameter as a labelled switch, centred in its cell
