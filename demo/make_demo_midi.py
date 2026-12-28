@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Michi71
-# make_demo_midi.py - a MIDI file that walks through ToneWerk's factory presets (program change 0..13) with a short phrase each,
-# for a video of the editor. About three minutes at 108 bpm: per preset one bar for the switch, four bars of music, one bar
+# make_demo_midi.py - a MIDI file that walks through ToneWerk's factory presets (programs 0..13 and 36..41), a short phrase each,
+# for a video of the editor. About four and a half minutes at 108 bpm: per preset one bar for the switch, four bars of music, one bar
 # to ring out. Markers name the presets (a DAW shows them in its timeline).
 #
 #   python3 demo/make_demo_midi.py demo/ToneWerk-Demo.mid
@@ -287,6 +287,24 @@ def quick_dampers_phrase(t, t0):  # Quick Dampers: staccato, the damper closes f
         t.note(t0 + int(s * B), n, int(d * B) - 15, 96)
 
 
+def la_ballad(t, t0):  # LA Piano 80s: a pop ballad, open chords broken upwards on the pedal, the melody in octaves
+    seq = [(41, [60, 65, 69, 72]), (43, [59, 65, 67, 74]), (40, [59, 64, 67, 71]), (45, [60, 64, 69, 72])]
+    for bar, (bass, v) in enumerate(seq):
+        b0 = t0 + bar * BAR
+        t.cc(b0, 64, 0); t.cc(b0 + 15, 64, 127)
+        t.note(b0, bass, 3 * B, 82)
+        t.note(b0, bass - 12, 3 * B, 74)
+        t.chord(b0, v, B, 74, spread=8)
+        for k, i in enumerate([0, 1, 2, 3, 2, 1]):
+            t.note(b0 + 2 * E + k * E, v[i], E, 62 + 3 * (k % 2))
+    mel = [(81, 0, 1.5), (79, 1.5, 0.5), (77, 2, 2), (79, 4, 1.5), (77, 5.5, 0.5), (74, 6, 2),
+           (76, 8, 1), (79, 9, 1), (83, 10, 2), (84, 12, 4)]
+    for n, s, d in mel:
+        t.note(t0 + int(s * B), n, int(d * B) - 20, 100)
+        t.note(t0 + int(s * B), n - 12, int(d * B) - 20, 84)
+    t.cc(t0 + 4 * BAR, 64, 0)
+
+
 # --- the walk through the presets (program = the factory preset's place in the list) ---------------------------------------
 PRESETS = [
     ("Mark I Stage", rhodes_251),
@@ -309,6 +327,7 @@ PRESETS = [
     ("Bright Hammers",     bright_hammers_phrase,   38),
     ("Gentle Touch Grand", gentle_touch_phrase,     39),
     ("Quick Dampers",      quick_dampers_phrase,    40),
+    ("LA Piano 80s",       la_ballad,               41),
 ]
 LEAD_BARS = 1   # the switch: program change, then silence while the instrument is built
 MUSIC_BARS = 4

@@ -90,7 +90,7 @@ namespace ids
     inline constexpr const char* modalAction   = "voicing_modal_action";    // [0–2] key/hammer/damper mechanical noise
 } // namespace ids
 
-// The instruments: presets of the three sound engines. The index is the value of the instrument parameter (saved in projects
+// The instruments: presets of the five sound engines. The index is the value of the instrument parameter (saved in projects
 // and presets), so new instruments go at the end.
 struct Instrument
 {

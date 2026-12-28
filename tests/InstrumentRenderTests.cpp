@@ -244,7 +244,7 @@ static Tolerance toleranceFor (tw::engines::Family family, const juce::String& p
             return { 1e-3, 1.0, 200.0, 8000.0, 0.02 };
         return { 1e-4, 1.0, 100.0, 5000.0, 0.10 };
     }
-    // Modal
+    // Modal, LA
     return { 1e-4, 1.0, 100.0, 5000.0, 0.10 };
 }
 

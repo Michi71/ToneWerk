@@ -99,6 +99,9 @@ void InstrumentVoice::prepare (double hostRate, int maxFrames, int latencyFrames
         case engines::Family::Modal:
             status_ = "Physical model" + dot + "modal piano" + dot + rate;
             break;
+        case engines::Family::LA:
+            status_ = "LA: sampled attack, synthesised body" + dot + rate;
+            break;
     }
 }
 

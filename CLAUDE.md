@@ -1,7 +1,7 @@
 # ToneWerk – working rules
 
-JUCE plugin (VST3, AU, CLAP, Standalone; macOS, Linux, Windows) with the instruments of three sound engines (Rhodes, reed pianos,
-hybrid voices) and an MK8 effect chain, based on the Pamplejuce template. Layout, usage and
+JUCE plugin (VST3, AU, CLAP, Standalone; macOS, Linux, Windows) with the instruments of five sound engines (Rhodes, reed pianos,
+hybrid voices, modal piano, LA piano) and an MK8 effect chain, based on the Pamplejuce template. Layout, usage and
 design are in the [README](README.md), the instruments in [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md), the engine versions in
 [engine/UPSTREAM.md](engine/UPSTREAM.md).
 
@@ -24,8 +24,9 @@ messages, README, `docs/`, PR texts and the user interface.
 
 - **Engines:** `engine/{tines,reeds,hybrid,fx}/src/core` are copies of separate, private code bases (Michael keeps them
   private; never name or link them in this repository, in commits or PR texts). Do not change the copies here: make changes in
-  their own repositories and copy them in, recording the version in `engine/UPSTREAM.md`. All three engines are `pmp::Engine`; each library renames the namespace
-  (`-Dpmp=pmp_tines`, ...) and the plugin reaches them only through `engine/adapters/sound_engine.h`. The hybrid banks are
+  their own repositories and copy them in, recording the version in `engine/UPSTREAM.md`. These engines are `pmp::Engine`; each library renames the namespace
+  (`-Dpmp=pmp_tines`, ...) and the plugin reaches every engine only through `engine/adapters/sound_engine.h`. `engine/la/include` is an
+  unchanged copy from the public Donald_D500; its patch and level table are ToneWerk's (`engine/adapters/la_engine.cpp`). The hybrid banks are
   kept as images (`engine/hybrid/banks`) and turned into sources at build time (the generated text exceeds GitHub's file
   limit). No fast math (`key_voice.cpp` refuses it); `SharedCode` therefore does not use the template's `-Ofast`.
 - **Real time:** nothing is allocated, freed or locked on the audio thread. The loader thread (`PluginProcessor::run`) builds

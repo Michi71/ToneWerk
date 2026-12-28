@@ -242,6 +242,7 @@ String familyGroup (Family f)
     if (f == Family::Tines)  return "TINE PIANOS";
     if (f == Family::Reeds)  return "REED PIANOS";
     if (f == Family::Hybrid) return "HYBRID VOICES";
+    if (f == Family::LA)     return "LA PIANO";
     return "MODAL PIANOS";
 }
 
@@ -263,7 +264,7 @@ public:
     {
         const auto& all = tw::instruments();
         int groups = 0;
-        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal, Family::LA })
             groups += std::any_of (all.begin(), all.end(), [family] (const auto& i) { return i.family == family; }) ? 1 : 0;
         const float top = 54.0f, bottom = float (getHeight()) - 52.0f;
         const float natural = float (groups) * (20.0f + 16.0f) + float (all.size()) * 32.0f - 16.0f;
@@ -272,7 +273,7 @@ public:
         headers_.clear();
         rows_.clear();
         float y = top;
-        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal, Family::LA })
         {
             bool first = true;
             for (int i = 0; i < int (all.size()); ++i)
@@ -375,7 +376,7 @@ public:
         }
         g.setColour (panelEdge);
         g.fillRect (16.0f, r.getHeight() - 43.0f, r.getWidth() - 32.0f, 1.0f);
-        drawText (g, "4 engines. One instrument.", 16.0f, r.getHeight() - 28.0f, 11.0f, dim);
+        drawText (g, "5 engines. One instrument.", 16.0f, r.getHeight() - 28.0f, 11.0f, dim);
     }
     void mouseMove (const juce::MouseEvent& e) override { setHover (rowAt (e.position.y)); }
     void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
@@ -748,7 +749,7 @@ public:
         using namespace tw::colours;
         drawText (g, "TONEWERK", 24.0f, 20.0f, 24.0f, text, true);
         drawText (g, utf8 ("v") + VERSION, 25.0f, 56.0f, 11.0f, dim);
-        paragraph (g, "Rhodes, reed pianos and hybrid voices from three sound engines, with an MK8 effect chain. "
+        paragraph (g, "Rhodes, reed pianos, hybrid voices, modal pianos and an LA piano from five sound engines, with an MK8 effect chain. "
                        "Modal piano engine based on OpenPiano by Michele Perrone and contributors (AGPLv3).", 84.0f, 46.0f);
         heading (g, "LICENCE", 140.0f);
         paragraph (g, utf8 ("GPL-3.0-or-later. Built with JUCE (AGPLv3). \xc2\xa9 2026 Michi71."), 158.0f, 20.0f);
@@ -760,6 +761,7 @@ public:
                              "Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), Splendid Grand Piano (public domain), "
                              "Upright Piano KW by FreePats (CC0)."),
             276.0f, 68.0f);
+        paragraph (g, "LA piano: Donald D500 (AGPLv3), MuseScore_General (MIT).", 344.0f, 20.0f);
     }
     void resized() override
     {
@@ -976,6 +978,7 @@ String familyName (Family f)
     if (f == Family::Tines)  return "TINE PIANO";
     if (f == Family::Reeds)  return "REED PIANO";
     if (f == Family::Hybrid) return "HYBRID VOICE";
+    if (f == Family::LA)     return "LA PIANO";
     return "MODAL PIANO";
 }
 String familyLine (Family f)
@@ -983,9 +986,13 @@ String familyLine (Family f)
     if (f == Family::Tines)  return "Hammer, tine & tonebar. Every note, a physical system.";
     if (f == Family::Reeds)  return "Hammer and reed. Every note, a physical system.";
     if (f == Family::Modal)  return "Modal synthesis: 230 strings, bridge coupling, sympathetic resonance.";
+    if (f == Family::LA)     return "A sampled hammer over a synthesised body, the digital piano of the late 80s.";
     return "A sampled attack that crossfades into computed modes.";
 }
-String familyKind (Family f) { return f == Family::Hybrid ? "SAMPLED + MODES" : "PHYSICAL MODEL"; }
+String familyKind (Family f)
+{
+    return f == Family::Hybrid ? "SAMPLED + MODES" : f == Family::LA ? "SAMPLED + SYNTH" : "PHYSICAL MODEL";
+}
 
 // the groups of a family's voicing controls, in the order of tw::voicingIds: a title and the number of controls it spans
 std::vector<std::pair<String, int>> voicingGroups (Family f)
