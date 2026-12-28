@@ -39,3 +39,9 @@ demo/*.wav
 # local infrastructure scripts and notes — not part of the project
 build-on-server.sh
 server-testing.md
+
+# Android / Gradle build outputs
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties

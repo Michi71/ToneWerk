@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Michi71
+#
+# Builds ToneWerk as a Standalone Android app (.apk).
+# VST3, AU, and CLAP do not exist on Android — Standalone only.
+#
+# The hybrid banks (~38 MB on disk) are compiled into the .so at build time.
+# The embedding tool (tonewerk_embed_bank) must run on the build host (x86-64
+# Linux), so we build it natively before invoking Gradle.
+#
+# Optional release signing: set repository secrets
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
+#   ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Without them the APK is debug-signed (fine for sideloading / testing).
+
+name: Build Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NDK_VERSION: "28.1.13356709"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-android:
+    name: Android
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The ubuntu-22.04 runner ships the Android SDK; we only need NDK r28.
+      - name: Install NDK ${{ env.NDK_VERSION }}
+        run: |
+          sdkmanager --install "ndk;${NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}" >> $GITHUB_ENV
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      # Read the version from the VERSION file (simpler than a full CMake configure
+      # which would try to include PamplejuceMacOS.cmake etc. on a Linux runner).
+      - name: Read version
+        run: |
+          VERSION=$(cat VERSION)
+          echo "VERSION=${VERSION}" >> $GITHUB_ENV
+          # Compute hex version: e.g. 0.7.0 → 0x70000
+          IFS='.' read -r major minor patch <<< "${VERSION}"
+          printf "VERSION_HEX=0x%x%02x%02x\n" "${major}" "${minor}" "${patch}" >> $GITHUB_ENV
+
+      # Build the bank embedding tool natively on the host (x86-64 Linux).
+      # Cross-compiling it for Android would prevent it from running during the build.
+      # engine/CMakeLists.txt supports TONEWERK_EMBED_BANK_EXECUTABLE for exactly this case.
+      - name: Build bank embedding tool (host)
+        run: |
+          cmake -B /tmp/host-tools \
+                -DCMAKE_BUILD_TYPE=Release \
+                -G Ninja \
+                .
+          cmake --build /tmp/host-tools --target tonewerk_embed_bank
+          EMBED_BANK_EXE=/tmp/host-tools/engine/tonewerk_embed_bank
+          echo "TONEWERK_EMBED_BANK_EXECUTABLE=${EMBED_BANK_EXE}" >> $GITHUB_ENV
+          echo "Host bank tool: $(${EMBED_BANK_EXE} 2>&1 | head -1 || true)"
+
+      - name: Set up release signing
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::notice::No ANDROID_KEYSTORE_BASE64 secret: APK will be debug-signed."
+            exit 0
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> $GITHUB_ENV
+          echo "RELEASE_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
+          echo "RELEASE_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> $GITHUB_ENV
+          echo "RELEASE_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> $GITHUB_ENV
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease_Release \
+            -Pandroid.ndkVersion="${NDK_VERSION}" \
+            -PTONEWERK_EMBED_BANK_EXECUTABLE="${TONEWERK_EMBED_BANK_EXECUTABLE}" \
+            --no-daemon \
+            --build-cache
+
+      - name: Remove signing keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Locate APK
+        run: |
+          APK=$(find android/app/build/outputs/apk -name "*.apk" | head -1)
+          echo "APK_PATH=${APK}" >> $GITHUB_ENV
+          echo "ARTIFACT_NAME=ToneWerk-${VERSION}-Android" >> $GITHUB_ENV
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: ${{ env.APK_PATH }}
+          if-no-files-found: error
+
+  release-android:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    needs: [build-android]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          # The existing desktop workflow owns make_latest; this job only attaches the APK.
+          make_latest: false
+          files: '*/*.apk'
