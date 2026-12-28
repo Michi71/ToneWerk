@@ -92,7 +92,9 @@ namespace
     class LaEngine final : public SoundEngine
     {
     public:
-        explicit LaEngine (const Setup& setup) : gain_ (0.25f * float (std::pow (10.0, setup.trimDb / 20.0)))
+        explicit LaEngine (const Setup& setup)
+            : gain_ (0.25f * float (std::pow (10.0, setup.trimDb / 20.0))),
+              limit_ (setup.maxVoices > 0 ? std::min (setup.maxVoices, kKeys) : kKeys)
         {
             for (const auto& a : kAttacks)
             {
@@ -126,8 +128,9 @@ namespace
                 return;
             if (velocity <= 0)
                 return noteOff (note);
+            down_[size_t (note - kFirstKey)] = true;
             const auto& patch = patches_[size_t (note - kFirstKey)];
-            auto& v = voices_[size_t (note - kFirstKey)];
+            auto& v = voiceFor (note);
             const float v01 = float (velocity) / 127.0f;
             if (v.active())
                 v.steal (&patch, note, v01, float (note), kNoPhase, 1, ++clock_, &bank_);
@@ -136,16 +139,25 @@ namespace
         }
         void noteOff (int note, int = 64) override
         {
-            for (auto& v : voices_)
-                if (v.held() && v.note() == note)
-                    v.note_off();
+            if (note < kFirstKey || note > kLastKey)
+                return;
+            down_[size_t (note - kFirstKey)] = false;
+            if (!pedal_)
+                releaseLooseKeys();
         }
-        void controller (int, int) override {}
+        void controller (int cc, int value) override
+        {
+            if (cc != 64)
+                return;
+            pedal_ = value >= 64;
+            if (!pedal_)
+                releaseLooseKeys();
+        }
         void allNotesOff() override
         {
-            for (auto& v : voices_)
-                if (v.held())
-                    v.note_off();
+            pedal_ = false;
+            down_.fill (false);
+            releaseLooseKeys();
         }
 
         void process (float* out, int frames) override
@@ -168,7 +180,40 @@ namespace
     private:
         static constexpr std::array<std::array<float, la::kNumLfos>, 2> kNoPhase {};
 
+        // The adapter knows which keys are down, not the voice: a stolen voice forgets a release onto the pedal during its fade.
+        bool keyDown (const la::Voice& v) const { return down_[size_t (v.note() - kFirstKey)]; }
+        void releaseLooseKeys()
+        {
+            for (auto& v : voices_)
+                if (v.active() && !keyDown (v))
+                    v.note_off(); // no effect on a voice already released
+        }
+
+        // the voice the key sounds on already, or a free one, or the quietest: a released key's before a held one's
+        la::Voice& voiceFor (int note)
+        {
+            la::Voice* best = nullptr;
+            for (int i = 0; i < limit_; ++i)
+            {
+                auto& v = voices_[size_t (i)];
+                if (v.active() && v.note() == note)
+                    return v;
+                if (best == nullptr || before (v, *best))
+                    best = &v;
+            }
+            return *best;
+        }
+        bool before (const la::Voice& a, const la::Voice& b) const
+        {
+            if (!a.active() || !b.active())
+                return b.active();
+            return keyDown (a) != keyDown (b) ? keyDown (b) : a.level() < b.level();
+        }
+
         float gain_;
+        int limit_; // voices in use
+        bool pedal_ = false;
+        std::array<bool, size_t (kKeys)> down_ {};
         la::SampleBank bank_;
         std::array<la::PatchSpec, size_t (kKeys)> patches_; // constant once built: a stolen voice reads its patch later
         std::array<la::Voice, size_t (kKeys)> voices_;

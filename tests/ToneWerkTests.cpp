@@ -1064,7 +1064,7 @@ TEST_CASE ("CPU load per instrument", "[.cpu]")
 // have faded (20-30 ms); without a limit all of them ring
 TEST_CASE ("The polyphony limit holds for every engine", "[audio][polyphony]")
 {
-    for (const char* id : { "mark1", "wurli", "salamander", "concert-grand" })
+    for (const char* id : { "mark1", "wurli", "salamander", "concert-grand", "la_piano" })
         for (const int limit : { 0, 8 })
         {
             INFO (id << " limit " << limit);
@@ -1990,4 +1990,149 @@ TEST_CASE ("Every key of the LA piano sounds and ends", "[audio][la]")
         CHECK (renderRms (*voice, 4) < 1e-5);
     }
     CHECK_FALSE (voice->failed());
+}
+
+TEST_CASE ("The LA piano rings on the pedal", "[audio][la][polyphony]")
+{
+    auto voice = laVoice();
+    voice->controller (64, 127);
+    for (int note = 40; note < 80; ++note)
+    {
+        voice->noteOn (note, 100);
+        voice->noteOff (note);
+    }
+    renderRms (*voice, 60);
+    CHECK (voice->activeKeys() == 40);
+    voice->controller (64, 0);
+    renderRms (*voice, kTwoSeconds);
+    CHECK (voice->activeKeys() == 0);
+}
+
+TEST_CASE ("The LA piano strikes a sounding key again", "[audio][la][polyphony]")
+{
+    for (const int limit : { 0, 8 })
+    {
+        INFO ("limit " << limit);
+        auto voice = laVoice (limit);
+        voice->controller (64, 127);
+        voice->noteOn (60, 100);
+        renderRms (*voice, kTwoSeconds);
+        const double before = renderRms (*voice, 10);
+        voice->noteOn (60, 100);
+        CHECK (renderRms (*voice, 10) > 1.5 * before);
+        for (int k = 0; k < 300; ++k)
+        {
+            voice->noteOn (60, 100);
+            if (k % 10 == 0)
+                renderRms (*voice, 1);
+        }
+        renderRms (*voice, 10);
+        CHECK (voice->activeKeys() == 1);
+        CHECK_FALSE (voice->failed());
+    }
+}
+
+TEST_CASE ("A short LA note ends even when it steals a voice", "[audio][la][polyphony]")
+{
+    auto voice = laVoice (1);
+    voice->noteOn (48, 100);
+    renderRms (*voice, 20);
+    voice->noteOn (60, 100);
+    voice->noteOff (60);
+    CHECK (voice->activeKeys() == 1);
+    renderRms (*voice, kTwoSeconds);
+    CHECK (voice->activeKeys() == 0);
+}
+
+// the release falls into the 3 ms in which the stolen voice fades: the pedal alone holds the note, and lets it go
+TEST_CASE ("A short pedalled LA note ends with the pedal even when it steals a voice", "[audio][la][polyphony]")
+{
+    auto voice = laVoice (1);
+    voice->controller (64, 127);
+    voice->noteOn (48, 100);
+    renderRms (*voice, 20);
+    voice->noteOn (60, 100);
+    voice->noteOff (60);
+    renderRms (*voice, 20);
+    CHECK (voice->activeKeys() == 1);
+    voice->controller (64, 0);
+    renderRms (*voice, 60);
+    CHECK (voice->activeKeys() == 0);
+}
+
+// over the limit a released key gives way before a held one, however loud it still rings on the pedal
+TEST_CASE ("The LA piano keeps held keys before released ones", "[audio][la][polyphony]")
+{
+    auto voice = laVoice (2);
+    voice->controller (64, 127);
+    voice->noteOn (48, 30); // held, soft
+    voice->noteOn (60, 127);
+    voice->noteOff (60); // on the pedal, loud
+    renderRms (*voice, 20);
+    voice->noteOn (72, 100);
+    renderRms (*voice, 20);
+    voice->controller (64, 0); // ends what only the pedal held
+    renderRms (*voice, 60);
+    CHECK (voice->activeKeys() == 2);
+}
+
+TEST_CASE ("All Notes Off silences the LA piano with the pedal down", "[audio][la]")
+{
+    auto voice = laVoice();
+    voice->controller (64, 127);
+    voice->noteOn (48, 100);
+    voice->noteOn (60, 100);
+    voice->noteOff (60);
+    renderRms (*voice, 10);
+    voice->allNotesOff();
+    renderRms (*voice, kTwoSeconds);
+    CHECK (voice->activeKeys() == 0);
+}
+
+// every key has its own patch: a strike elsewhere on the keyboard leaves a sounding key as it is
+TEST_CASE ("LA keys do not touch each other", "[audio][la]")
+{
+    const auto render = [] (bool low, bool high) {
+        auto voice = laVoice();
+        std::vector<float> all, l (512), r (512);
+        for (int b = 0; b < 60; ++b)
+        {
+            if (b == 0 && low)
+                voice->noteOn (60, 100);
+            if (b == 10 && high)
+                voice->noteOn (100, 100);
+            voice->render (l.data(), r.data(), 512);
+            all.insert (all.end(), l.begin(), l.end());
+        }
+        return all;
+    };
+    const auto low = render (true, false), high = render (false, true), both = render (true, true);
+    double worst = 0;
+    for (size_t i = 0; i < both.size(); ++i)
+        worst = std::max (worst, double (std::abs (both[i] - low[i] - high[i])));
+    CHECK (worst < 1e-5);
+}
+
+TEST_CASE ("The LA piano allocates nothing while it plays", "[audio][la][realtime]")
+{
+    auto voice = laVoice (16);
+    std::vector<float> l (512), r (512);
+    voice->controller (64, 127);
+    test::AllocationCounter counter;
+    for (int round = 0; round < 2; ++round)
+    {
+        for (int note = 21; note <= 108; ++note)
+        {
+            voice->noteOn (note, 110);
+            if (note % 4 == 0)
+                voice->render (l.data(), r.data(), 512);
+            voice->noteOff (note);
+        }
+        voice->controller (64, round == 0 ? 0 : 127);
+        voice->render (l.data(), r.data(), 512);
+        voice->allNotesOff();
+        voice->render (l.data(), r.data(), 512);
+    }
+    const int allocations = counter.count();
+    CHECK (allocations == 0);
 }
