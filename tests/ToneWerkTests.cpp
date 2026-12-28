@@ -2014,6 +2014,7 @@ TEST_CASE ("Zero-sample blocks do not trigger the CPU overload flag", "[audio][c
     plugin.setRateAndBufferSizeDetails (44100.0, 512);
     plugin.prepareToPlay (44100.0, 512);
     REQUIRE (waitForInstrument (plugin, 512));
+    plugin.takeOutputLevel(); // on a busy machine one of the blocks above may have overrun
 
     juce::AudioBuffer<float> buf (2, 0);
     juce::MidiBuffer midi;
@@ -2021,6 +2022,17 @@ TEST_CASE ("Zero-sample blocks do not trigger the CPU overload flag", "[audio][c
 
     const auto level = plugin.takeOutputLevel();
     CHECK (!level.cpuOverload);
+}
+
+TEST_CASE ("An offline render does not trigger the CPU overload flag", "[audio][cpu]")
+{
+    // a bounce may take longer than real time without anything being wrong
+    PluginProcessor plugin;
+    plugin.setNonRealtime (true);
+    plugin.setRateAndBufferSizeDetails (1'000'000.0, 1);
+    plugin.prepareToPlay (1'000'000.0, 1);
+    REQUIRE (waitForInstrument (plugin, 1));
+    CHECK (!plugin.takeOutputLevel().cpuOverload);
 }
 
 namespace
