@@ -179,6 +179,13 @@ namespace
             { "Quick Dampers", "quick-dampers", { { ids::reverbOn, 1 }, { ids::reverbMix, 16 }, { ids::reverbSize, 38 },
                                                     { ids::reverbDecay, 1.2f }, { ids::reverbDamping, 60 },
                                                     { ids::reverbPredelay, 8 } } },
+            // only the chorus of the chain: its drive and compressor would warm up and level out what is meant to be clean
+            { "LA Piano 80s", "la_piano", { { ids::fxOn, 1 }, { ids::fxDrive, 0 }, { ids::compOn, 0 }, { ids::volume, -3 },
+                                              { ids::panOn, 0 }, { ids::chorusOn, 1 },
+                                              { ids::chorusRate, 0.6f }, { ids::chorusDepth, 2.5f }, { ids::delayOn, 0 },
+                                              { ids::reverbOn, 1 }, { ids::reverbMix, 22 }, { ids::reverbSize, 55 },
+                                              { ids::reverbDecay, 2.2f }, { ids::reverbDamping, 45 },
+                                              { ids::reverbPredelay, 15 } } },
         };
         return presets;
     }
