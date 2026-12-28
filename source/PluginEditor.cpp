@@ -361,7 +361,7 @@ public:
         }
         g.setColour (panelEdge);
         g.fillRect (16.0f, r.getHeight() - 43.0f, r.getWidth() - 32.0f, 1.0f);
-        drawText (g, "4 engines. One instrument.", 16.0f, r.getHeight() - 28.0f, 11.0f, dim);
+        drawText (g, "5 engines. One instrument.", 16.0f, r.getHeight() - 28.0f, 11.0f, dim);
     }
     void mouseMove (const juce::MouseEvent& e) override { setHover (rowAt (e.position.y)); }
     void mouseExit (const juce::MouseEvent&) override { setHover (-1); }
@@ -734,7 +734,7 @@ public:
         using namespace tw::colours;
         drawText (g, "TONEWERK", 24.0f, 20.0f, 24.0f, text, true);
         drawText (g, utf8 ("v") + VERSION, 25.0f, 56.0f, 11.0f, dim);
-        paragraph (g, "Rhodes, reed pianos, hybrid voices and modal pianos from four sound engines, with an MK8 effect chain. "
+        paragraph (g, "Rhodes, reed pianos, hybrid voices, modal pianos and an LA piano from five sound engines, with an MK8 effect chain. "
                        "Modal piano engine based on OpenPiano by Michele Perrone and contributors (AGPLv3).", 84.0f, 46.0f);
         heading (g, "LICENCE", 140.0f);
         paragraph (g, utf8 ("GPL-3.0-or-later. Built with JUCE (AGPLv3). \xc2\xa9 2026 Michi71."), 158.0f, 20.0f);
@@ -746,6 +746,7 @@ public:
                              "Salamander Grand Piano V3 by Alexander Holm (CC BY 3.0), Splendid Grand Piano (public domain), "
                              "Upright Piano KW by FreePats (CC0)."),
             276.0f, 68.0f);
+        paragraph (g, "LA piano: Donald D500 (AGPLv3), MuseScore_General (MIT).", 344.0f, 20.0f);
     }
     void resized() override
     {

@@ -387,6 +387,18 @@ TEST_CASE ("Every factory preset loads", "[presets]")
     }
 }
 
+TEST_CASE ("The LA piano preset is the last program", "[presets]")
+{
+    PluginProcessor plugin;
+    const auto names = plugin.presets().factoryNames();
+    CHECK (names[names.size() - 1] == "LA Piano 80s");
+    REQUIRE (plugin.presets().loadFactory (names.size() - 1));
+    CHECK (int (plugin.state().getRawParameterValue (tw::ids::instrument)->load()) == tw::instrumentIndex ("la_piano"));
+    CHECK (plugin.state().getRawParameterValue (tw::ids::fxOn)->load() > 0.5f);
+    CHECK (plugin.state().getRawParameterValue (tw::ids::chorusOn)->load() > 0.5f);
+    CHECK (plugin.state().getRawParameterValue (tw::ids::reverbOn)->load() > 0.5f);
+}
+
 TEST_CASE ("The editor opens", "[editor]")
 {
     runWithinPluginEditor ([] (PluginProcessor& plugin) {
@@ -1961,7 +1973,7 @@ TEST_CASE ("The demo player takes the instrument along when it seeks", "[demo]")
         return last;
     };
     // the stopped player leaves the preset alone, until it plays
-    player.seek (0.78f);
+    player.seek (0.73f); // the fifteenth of the twenty sections
     CHECK (program() == -1);
     player.play();
     const int grand = program();
