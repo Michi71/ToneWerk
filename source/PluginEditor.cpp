@@ -143,11 +143,14 @@ public:
     }
     juce::String getTooltip() override
     {
-        const float y = getMouseXYRelative().y;
-        if (y >= 32.0f && y < 50.0f)
-            return "LIM: lights while the limiter holds a peak back.";
-        if (y >= 50.0f)
-            return utf8 ("CPU: lights when a block takes longer than its real-time budget \xe2\x80\x94 choose a lower quality or fewer voices.");
+        const auto pos = getMouseXYRelative();
+        if (pos.x >= 200)
+        {
+            if (pos.y >= 32.0f && pos.y < 50.0f)
+                return "LIM: lights while the limiter holds a peak back.";
+            if (pos.y >= 50.0f)
+                return utf8 ("CPU: lights when a block takes longer than its real-time budget \xe2\x80\x94 choose a lower quality or fewer voices.");
+        }
         return "Output level, -48 to 0 dBFS. Red is over the limiter's threshold.";
     }
     void paint (juce::Graphics& g) override

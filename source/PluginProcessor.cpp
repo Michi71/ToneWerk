@@ -519,10 +519,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     meterRight_.store (juce::jmax (meterRight_.load (std::memory_order_relaxed), mono ? peakLeft : peakRight), std::memory_order_relaxed);
     meterLimiter_.store (juce::jmin (meterLimiter_.load (std::memory_order_relaxed), limiter_.takeMinGain()), std::memory_order_relaxed);
 
-    const double elapsed = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - blockStart);
-    const double budget = n / hostRate_.load (std::memory_order_relaxed);
-    if (elapsed > budget)
-        cpuOverload_.store (true, std::memory_order_relaxed);
+    if (n > 0)
+    {
+        const double elapsed = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - blockStart);
+        const double budget = n / hostRate_.load (std::memory_order_relaxed);
+        if (elapsed > budget)
+            cpuOverload_.store (true, std::memory_order_relaxed);
+    }
 
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch)
         buffer.clear (ch, 0, n);

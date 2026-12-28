@@ -1961,3 +1961,20 @@ TEST_CASE ("The CPU overload flag is set when a block exceeds its budget", "[aud
     const auto level = plugin.takeOutputLevel();
     CHECK (level.cpuOverload);
 }
+
+TEST_CASE ("Zero-sample blocks do not trigger the CPU overload flag", "[audio][cpu]")
+{
+    // Some hosts send 0-sample blocks to deliver parameter changes; the budget would be 0
+    // and any elapsed time would appear as an overrun — the check must be skipped entirely.
+    PluginProcessor plugin;
+    plugin.setRateAndBufferSizeDetails (44100.0, 512);
+    plugin.prepareToPlay (44100.0, 512);
+    REQUIRE (waitForInstrument (plugin, 512));
+
+    juce::AudioBuffer<float> buf (2, 0);
+    juce::MidiBuffer midi;
+    plugin.processBlock (buf, midi);
+
+    const auto level = plugin.takeOutputLevel();
+    CHECK (!level.cpuOverload);
+}
