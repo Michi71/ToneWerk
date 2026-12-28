@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
-// sound_engine.h - one interface to the three sound engines of ToneWerk (engine/UPSTREAM.md)
+// sound_engine.h - one interface to the five sound engines of ToneWerk (engine/UPSTREAM.md)
 //
 // The Rhodes engine, the reed engine (Wurlitzer, Pianet) and the hybrid engine all call their engine pmp::Engine.
 // Each is built as its own library with the namespace renamed (pmp_tines, pmp_reeds, pmp_hybrid), and the plugin reaches
 // them only through this header, which names none of them. Physical model engines render mono; the modal engine is stereo.
+// The LA engine (la) is mono as well and has its own namespace.
 #pragma once
 
 #include <algorithm>
@@ -18,7 +19,8 @@ enum class Family
     Tines,    // the Rhodes engine: physical models of the Rhodes
     Reeds,    // the reed engine: physical models of the reed pianos
     Hybrid,   // the hybrid engine: a sampled attack that crossfades into computed modes
-    Modal     // the OpenPiano modal synthesis engine: full physical piano model
+    Modal,    // the OpenPiano modal synthesis engine: full physical piano model
+    LA        // the voices of Donald D500: a sampled attack over a synthesised body
 };
 
 // The voicing controls on top of the calibrated preset; all 0 is the preset as calibrated. The physical models take the

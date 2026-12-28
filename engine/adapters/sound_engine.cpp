@@ -16,6 +16,8 @@ std::unique_ptr<SoundEngine> createEngine (Family family, const Setup& setup, st
             return createHybridEngine (setup, error);
         case Family::Modal:
             return createModalEngine (setup, error);
+        case Family::LA:
+            return createLaEngine (setup, error);
     }
     return nullptr;
 }
@@ -32,6 +34,8 @@ int presetCount (Family family)
             return hybridPresetCount();
         case Family::Modal:
             return 5; // concert-grand, soft-felt, bright-hammers, gentle-touch, quick-dampers
+        case Family::LA:
+            return laPresetCount();
     }
     return 0;
 }
@@ -51,6 +55,8 @@ std::string presetId (Family family, int index)
             if (index >= 0 && index < 5)
                 return kModalPresets[index];
             return {};
+        case Family::LA:
+            return laPresetId (index);
     }
     return {};
 }

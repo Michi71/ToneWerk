@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Michi71
-# The sound engines (engine/UPSTREAM.md): the Rhodes, reed and hybrid engines, and the MK8 effect chain. No dependencies,
+# The sound engines (engine/UPSTREAM.md): the Rhodes, reed, hybrid, modal and LA engines, and the MK8 effect chain. No dependencies,
 # no fast math (key_voice.cpp refuses it).
 #
-# All three engines call themselves pmp::Engine. Each is built as its own static library with the namespace renamed by the
+# The Rhodes, reed and hybrid engines call themselves pmp::Engine. Each is built as its own static library with the namespace renamed by the
 # preprocessor (-Dpmp=pmp_tines, ...), so their symbols cannot collide and the copied sources stay untouched; the plugin
 # reaches them only through adapters/sound_engine.h. The effect chain keeps the name pmp.
 option(TONEWERK_FLOAT "Single-precision real-time path of the engines (PMP_FLOAT)" OFF)
@@ -131,8 +131,14 @@ if(NOT MSVC)
     COMPILE_OPTIONS "-O3;-ffast-math;-fno-finite-math-only")
 endif()
 
+# --- the LA piano: the voices of Donald D500 (headers) ------------------------------------------------------------------------
+add_library(la STATIC adapters/la_engine.cpp)
+target_include_directories(la PRIVATE la la/include PUBLIC adapters)
+tonewerk_engine_options(la)
+target_compile_features(la PRIVATE cxx_std_20)
+
 # --- the interface the plugin uses -------------------------------------------------------------------------------------------
 add_library(soundengines STATIC adapters/sound_engine.cpp)
 target_include_directories(soundengines PUBLIC adapters)
-target_link_libraries(soundengines PUBLIC tines reeds hybrid modal)
+target_link_libraries(soundengines PUBLIC tines reeds hybrid modal la)
 tonewerk_engine_options(soundengines)

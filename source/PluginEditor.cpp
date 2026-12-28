@@ -227,6 +227,7 @@ String familyGroup (Family f)
     if (f == Family::Tines)  return "TINE PIANOS";
     if (f == Family::Reeds)  return "REED PIANOS";
     if (f == Family::Hybrid) return "HYBRID VOICES";
+    if (f == Family::LA)     return "LA PIANO";
     return "MODAL PIANOS";
 }
 
@@ -248,7 +249,7 @@ public:
     {
         const auto& all = tw::instruments();
         int groups = 0;
-        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal, Family::LA })
             groups += std::any_of (all.begin(), all.end(), [family] (const auto& i) { return i.family == family; }) ? 1 : 0;
         const float top = 54.0f, bottom = float (getHeight()) - 52.0f;
         const float natural = float (groups) * (20.0f + 16.0f) + float (all.size()) * 32.0f - 16.0f;
@@ -257,7 +258,7 @@ public:
         headers_.clear();
         rows_.clear();
         float y = top;
-        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal, Family::LA })
         {
             bool first = true;
             for (int i = 0; i < int (all.size()); ++i)
@@ -961,6 +962,7 @@ String familyName (Family f)
     if (f == Family::Tines)  return "TINE PIANO";
     if (f == Family::Reeds)  return "REED PIANO";
     if (f == Family::Hybrid) return "HYBRID VOICE";
+    if (f == Family::LA)     return "LA PIANO";
     return "MODAL PIANO";
 }
 String familyLine (Family f)
@@ -968,9 +970,13 @@ String familyLine (Family f)
     if (f == Family::Tines)  return "Hammer, tine & tonebar. Every note, a physical system.";
     if (f == Family::Reeds)  return "Hammer and reed. Every note, a physical system.";
     if (f == Family::Modal)  return "Modal synthesis: 230 strings, bridge coupling, sympathetic resonance.";
+    if (f == Family::LA)     return "A sampled hammer over a synthesised body, the digital piano of the late 80s.";
     return "A sampled attack that crossfades into computed modes.";
 }
-String familyKind (Family f) { return f == Family::Hybrid ? "SAMPLED + MODES" : "PHYSICAL MODEL"; }
+String familyKind (Family f)
+{
+    return f == Family::Hybrid ? "SAMPLED + MODES" : f == Family::LA ? "SAMPLED + SYNTH" : "PHYSICAL MODEL";
+}
 
 // the groups of a family's voicing controls, in the order of tw::voicingIds: a title and the number of controls it spans
 std::vector<std::pair<String, int>> voicingGroups (Family f)

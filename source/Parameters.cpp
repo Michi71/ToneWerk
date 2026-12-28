@@ -41,6 +41,7 @@ const std::vector<Instrument>& instruments()
         { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -7.2f },
         { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -7.2f },
         { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -4.2f },
+        { Family::LA,     "la_piano",       "LA Piano",            0.0f,   0.0f },
     };
     return all;
 }

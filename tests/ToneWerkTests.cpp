@@ -90,13 +90,13 @@ TEST_CASE ("Plugin instance", "[instance]")
     CHECK (plugin.acceptsMidi());
 }
 
-TEST_CASE ("The instruments are the presets of the three engines", "[parameters]")
+TEST_CASE ("The instruments are the presets of the engines", "[parameters]")
 {
     using tw::engines::Family;
     CHECK (tw::instrumentNames().size() == instrumentCount());
     // every preset of every engine is an instrument, and every instrument a preset of its engine
     int presets = 0;
-    for (const auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
+    for (const auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal, Family::LA })
         for (int k = 0; k < tw::engines::presetCount (family); ++k, ++presets)
         {
             const auto id = tw::engines::presetId (family, k);
@@ -111,6 +111,16 @@ TEST_CASE ("The instruments are the presets of the three engines", "[parameters]
     for (const auto& id : tw::allParameterIds())
         CHECK (plugin.state().getParameter (id) != nullptr);
     CHECK (int (plugin.getParameters().size()) == tw::allParameterIds().size());
+}
+
+// the index is saved in projects
+TEST_CASE ("New instruments do not move the old ones", "[parameters]")
+{
+    const juce::StringArray saved { "mark1", "mark2", "mark5", "mark7", "mark8", "sparkletop", "wurli", "pianet", "clavinet",
+        "splendid_hybrid", "salamander", "upright", "concert-grand", "soft-felt", "bright-hammers", "gentle-touch", "quick-dampers" };
+    for (int i = 0; i < saved.size(); ++i)
+        CHECK (tw::instrumentId (i) == saved[i]);
+    CHECK (tw::instrumentIndex ("la_piano") == saved.size());
 }
 
 TEST_CASE ("A note sounds at every host rate", "[audio]")
@@ -1582,7 +1592,7 @@ TEST_CASE ("The effect chain works on a mono output", "[audio][fx][mono]")
 
 TEST_CASE ("Every control explains itself in its tooltip", "[parameters][editor]")
 {
-    for (const auto family : { tw::engines::Family::Tines, tw::engines::Family::Reeds, tw::engines::Family::Hybrid })
+    for (const auto family : { tw::engines::Family::Tines, tw::engines::Family::Reeds, tw::engines::Family::Hybrid, tw::engines::Family::LA })
         for (const auto& id : tw::allParameterIds())
         {
             INFO (id);
@@ -1943,4 +1953,41 @@ TEST_CASE ("The demo player takes the instrument along when it seeks", "[demo]")
     CHECK (program() == -1);
     player.play();
     CHECK (program() == grand);
+}
+
+namespace
+{
+    std::unique_ptr<tw::InstrumentVoice> laVoice (int limit = 0, const tw::engines::Voicing& voicing = {})
+    {
+        tw::VoiceConfig config;
+        config.instrument = tw::instrumentIndex ("la_piano");
+        REQUIRE (config.instrument >= 0);
+        config.maxVoices = limit;
+        config.voicing = voicing;
+        auto voice = std::make_unique<tw::InstrumentVoice> (config);
+        voice->prepare (48000.0, 512);
+        return voice;
+    }
+    constexpr int kTwoSeconds = 188; // blocks of 512 frames at 48 kHz
+}
+
+TEST_CASE ("Every key of the LA piano sounds and ends", "[audio][la]")
+{
+    auto voice = laVoice();
+    CHECK (voice->lowestKey() == 21);
+    CHECK (voice->highestKey() == 108);
+    voice->noteOn (20, 100);
+    voice->noteOn (109, 100);
+    CHECK (voice->activeKeys() == 0);
+    for (int note = 21; note <= 108; ++note)
+    {
+        INFO ("note " << note);
+        voice->noteOn (note, 100);
+        CHECK (renderRms (*voice, 19) > 1e-3); // 200 ms
+        voice->noteOff (note);
+        renderRms (*voice, kTwoSeconds);
+        CHECK (voice->activeKeys() == 0);
+        CHECK (renderRms (*voice, 4) < 1e-5);
+    }
+    CHECK_FALSE (voice->failed());
 }
