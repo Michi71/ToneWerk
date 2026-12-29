@@ -8,6 +8,20 @@
 
 #include <families.h>
 
+#if JUCE_ANDROID
+#include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
+
+extern "C" JNIEXPORT void JNICALL
+Java_de_michi71_tonewerk_ToneWerkActivity_nativeShowAudioSettings (JNIEnv*, jobject)
+{
+    juce::MessageManager::callAsync ([]
+    {
+        if (auto* holder = juce::StandalonePluginHolder::getInstance())
+            holder->showAudioSettingsDialog();
+    });
+}
+#endif
+
 namespace ids = tw::ids;
 
 PluginProcessor::PluginProcessor()
