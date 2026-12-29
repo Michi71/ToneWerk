@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -22,6 +21,7 @@ public class ToneWerkActivity extends JuceActivity
     static { System.loadLibrary ("juce_jni"); }
 
     private native void nativeShowAudioSettings();
+    private native boolean nativeBackPressed();
 
     @Override
     public void onCreate (Bundle savedInstanceState)
@@ -38,12 +38,12 @@ public class ToneWerkActivity extends JuceActivity
         saveBleMidiAddresses();
     }
 
-    // Send Escape to JUCE so the dialog's escapeKeyTriggersCloseButton closes it.
+    // Close JUCE dialog on back gesture; fall through to default if no dialog is open.
     @Override
     public void onBackPressed()
     {
-        dispatchKeyEvent (new KeyEvent (KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE));
-        dispatchKeyEvent (new KeyEvent (KeyEvent.ACTION_UP,   KeyEvent.KEYCODE_ESCAPE));
+        if (!nativeBackPressed())
+            super.onBackPressed();
     }
 
     // Reconnect previously used BLE MIDI devices on startup.

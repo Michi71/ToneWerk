@@ -21,6 +21,24 @@ Java_de_michi71_tonewerk_ToneWerkActivity_nativeShowAudioSettings (JNIEnv*, jobj
             holder->showAudioSettingsDialog();
     });
 }
+
+// Called from ToneWerkActivity.onBackPressed() — already on JUCE's message thread on Android.
+// Closes the topmost open DialogWindow (audio/MIDI settings). Returns true if one was closed
+// so the Java side can suppress the default back-button behaviour (finishing the activity).
+extern "C" JNIEXPORT jboolean JNICALL
+Java_de_michi71_tonewerk_ToneWerkActivity_nativeBackPressed (JNIEnv*, jobject)
+{
+    auto& desktop = juce::Desktop::getInstance();
+    for (int i = desktop.getNumComponents() - 1; i >= 0; --i)
+    {
+        if (auto* dw = dynamic_cast<juce::DialogWindow*> (desktop.getComponent (i)))
+        {
+            dw->closeButtonPressed();
+            return JNI_TRUE;
+        }
+    }
+    return JNI_FALSE;
+}
 #endif
 
 namespace ids = tw::ids;
