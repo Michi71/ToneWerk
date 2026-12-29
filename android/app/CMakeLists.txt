@@ -175,6 +175,7 @@ add_library(juce_jni SHARED
     "${SOURCE_DIR}/PresetManager.cpp"
     "${SOURCE_DIR}/Resampler.cpp"
     "${SOURCE_DIR}/Reverb.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/jni_overlay.cpp"
 
     # ── Sound engines ──────────────────────────────────────────────────────
     # MK8 effect chain
