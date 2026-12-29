@@ -18,7 +18,7 @@ messages, README, `docs/`, PR texts and the user interface.
   cmake -B Builds -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build Builds && ctest --test-dir Builds --output-on-failure
   ```
   On the Mac also `auval -v aumu TnWk Mi71`. A picture of the editor: `TONEWERK_SNAPSHOT=/path/ui.png ./Builds/Tests "[.snapshot]"`.
-- CI costs minutes (private repository, macOS counts tenfold).
+- The repository is public: CI on the standard GitHub runners is free, but the runners and the 10 GB cache are shared by all builds.
 
 ## Decisions that stand
 
