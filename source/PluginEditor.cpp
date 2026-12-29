@@ -1211,10 +1211,26 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     canvas_.addAndMakeVisible (demoSeekBar_.get());
     // the design scaled to the window, in its proportions
     setResizable (true, true);
+   #if JUCE_ANDROID
+    // on Android fill the display; resized() scales the canvas to fit any size
+    if (auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+    {
+        auto screen = display->totalArea;
+        setResizeLimits (64, 64, screen.getWidth() * 2, screen.getHeight() * 2);
+        canvas_.setBounds (0, 0, tw::Canvas::kWidth, tw::Canvas::kHeight);
+        setSize (screen.getWidth(), screen.getHeight());
+    }
+    else
+    {
+        canvas_.setBounds (0, 0, tw::Canvas::kWidth, tw::Canvas::kHeight);
+        setSize (tw::Canvas::kWidth, tw::Canvas::kHeight);
+    }
+   #else
     setResizeLimits (tw::Canvas::kWidth * 3 / 4, tw::Canvas::kHeight * 3 / 4, tw::Canvas::kWidth * 3 / 2, tw::Canvas::kHeight * 3 / 2);
     getConstrainer()->setFixedAspectRatio (double (tw::Canvas::kWidth) / double (tw::Canvas::kHeight));
     canvas_.setBounds (0, 0, tw::Canvas::kWidth, tw::Canvas::kHeight);
     setSize (tw::Canvas::kWidth, tw::Canvas::kHeight);
+   #endif
     refreshPresetList();
     timerCallback();
     startTimerHz (8);

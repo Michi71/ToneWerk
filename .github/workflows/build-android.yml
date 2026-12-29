@@ -121,8 +121,7 @@ jobs:
             -Pandroid.ndkVersion="${NDK_VERSION}" \
             -PTONEWERK_EMBED_BANK_EXECUTABLE="${TONEWERK_EMBED_BANK_EXECUTABLE}" \
             --no-daemon \
-            --build-cache \
-            --rerun-tasks
+            --build-cache
 
       - name: Remove signing keystore
         if: always()
