@@ -108,14 +108,15 @@ android {
     }
 
     sourceSets {
+        def juceMods = new File(rootProject.projectDir, "../JUCE/modules")
         main.java.srcDirs += [
-            "../../JUCE/modules/juce_core/native/javacore/init",
-            "../../JUCE/modules/juce_core/native/javacore/app",
-            "../../JUCE/modules/juce_core/native/java/app",
-            "../../JUCE/modules/juce_audio_devices/native/java/app",
-            "../../JUCE/modules/juce_audio_devices/native/javaopt/app",
-            "../../JUCE/modules/juce_gui_basics/native/java/app",
-            "../../JUCE/modules/juce_gui_basics/native/javaopt/app"
+            new File(juceMods, "juce_core/native/javacore/init"),
+            new File(juceMods, "juce_core/native/javacore/app"),
+            new File(juceMods, "juce_core/native/java/app"),
+            new File(juceMods, "juce_audio_devices/native/java/app"),
+            new File(juceMods, "juce_audio_devices/native/javaopt/app"),
+            new File(juceMods, "juce_gui_basics/native/java/app"),
+            new File(juceMods, "juce_gui_basics/native/javaopt/app")
         ]
     }
 }
