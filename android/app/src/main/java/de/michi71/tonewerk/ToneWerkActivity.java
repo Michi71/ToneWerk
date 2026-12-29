@@ -4,6 +4,7 @@ package de.michi71.tonewerk;
 
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
@@ -24,6 +25,14 @@ public class ToneWerkActivity extends JuceActivity
     {
         super.onCreate (savedInstanceState);
         addSettingsButton();
+    }
+
+    // Send Escape to JUCE so the dialog's escapeKeyTriggersCloseButton closes it.
+    @Override
+    public void onBackPressed()
+    {
+        dispatchKeyEvent (new KeyEvent (KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE));
+        dispatchKeyEvent (new KeyEvent (KeyEvent.ACTION_UP,   KeyEvent.KEYCODE_ESCAPE));
     }
 
     private void addSettingsButton()
