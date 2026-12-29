@@ -31,6 +31,13 @@ public class ToneWerkActivity extends JuceActivity
         reconnectBleMidi();
     }
 
+    @Override
+    public void onPause()
+    {
+        super.onPause();
+        saveBleMidiAddresses();
+    }
+
     // Send Escape to JUCE so the dialog's escapeKeyTriggersCloseButton closes it.
     @Override
     public void onBackPressed()
