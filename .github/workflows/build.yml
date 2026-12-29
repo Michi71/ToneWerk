@@ -221,3 +221,14 @@ jobs:
           body_path: source/packaging/RELEASE_NOTES.md
           files: |
             */*.zip
+      # The Homebrew cask gets the new version and checksum; a pre-release stays out of it.
+      # HOMEBREW_TAP_KEY is a deploy key that can write to the tap and nothing else.
+      - uses: actions/checkout@v4
+        if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          repository: Michi71/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+          path: tap
+      - name: Update the Homebrew tap
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: tap/update-cask.sh tonewerk "${GITHUB_REF_NAME#v}" */*-macOS.zip
