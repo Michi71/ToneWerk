@@ -9,6 +9,7 @@
 #include <families.h>
 
 #if JUCE_ANDROID
+#include <jni.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 extern "C" JNIEXPORT void JNICALL
